@@ -35,15 +35,14 @@ static void momentum_app_scene_interface_general_popup_overlay_changed(VariableI
 }
 
 static const char* const boot_screen_names[BootScreenStyleCount] = {
-    "Spiral",
+    "Swirl",
     "Random Flipper",
-    "Momentum",
 };
 
 static void momentum_app_scene_interface_general_boot_screen_changed(VariableItem* item) {
     MomentumApp* app = variable_item_get_context(item);
     uint8_t value = variable_item_get_current_value_index(item);
-    if(value >= BootScreenStyleCount) value = BootScreenSpiral;
+    if(value >= BootScreenStyleCount) value = BootScreenSwirl;
     variable_item_set_current_value_text(item, boot_screen_names[value]);
     momentum_settings.boot_screen = (BootScreenStyle)value;
     app->save_settings = true;

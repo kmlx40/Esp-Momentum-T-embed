@@ -49,7 +49,7 @@ MomentumSettings momentum_settings = {
     .spoof_color = FuriHalVersionColorUnknown, // Real
     .rpc_color_fg = {{ScreenColorModeDefault, {.value = 0x000000}}}, // Default Black
     .rpc_color_bg = {{ScreenColorModeDefault, {.value = 0xFF8200}}}, // Default Orange
-    .boot_screen = BootScreenSpiral, // Spiral
+    .boot_screen = BootScreenSwirl, // Swirl
 };
 
 typedef enum {

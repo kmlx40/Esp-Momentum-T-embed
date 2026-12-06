@@ -67,9 +67,8 @@ typedef enum {
 } BrowserPathMode;
 
 typedef enum {
-    BootScreenSpiral,
+    BootScreenSwirl,
     BootScreenRandomFlipper,
-    BootScreenMomentum,
     BootScreenStyleCount,
 } BootScreenStyle;
 

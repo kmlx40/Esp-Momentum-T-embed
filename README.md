@@ -13,7 +13,7 @@ Custom merged **Momentum Firmware ESP32-S3** build for **LilyGo T-Embed CC1101 /
   - **Power Profiler** — Battery voltage/fuel-gauge & USB power monitor.
   - **Marauder** — Wi-Fi offensive/diagnostic suite launcher paired with `wlan_app` launch modes (`handshake`, `ssidspam`, `scan`).
 - **T-Embed CC1101 Plus NRF24 / CC1101 SPI Fix:** Retains the shared SPI2 CSN/CE pin initialization fix (`BOARD_PIN_NRF24_CSN` / `BOARD_PIN_NRF24_CE`).
-- **Boot Screen Selector (`Momentum → Interface → General → Boot Screen`):** Choose between **Spiral** (default), **Random Flipper**, and **Momentum**.
+- **Boot Screen Selector (`Momentum → Interface → General → Boot Screen`):** Keep the Momentum boot splash, and choose whether the post-boot desktop opens with **Swirl** (default, embedded `128x64` 17-frame Swirl animation) or **Random Flipper**.
 - **External Dual Boot Shortcuts:** Switch to the companion **Bruce 1.17** firmware directly from the **Main Menu (`Dual Boot`)** or the **Control Centre (`Lock Menu`)** (no need to dig into Settings), and return via Bruce's **Momentum Port → Go back to Momentum Port** tab.
 - **Custom Device / Dolphin Name:** Set your own device name via **Momentum → Misc → Spoofing → Change Name** (`/ext/dolphin/name.settings`).
 
