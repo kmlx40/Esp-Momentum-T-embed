@@ -199,6 +199,11 @@ bool desktop_scene_lock_menu_on_event(void* context, SceneManagerEvent event) {
             consumed = true;
             break;
 
+        case DesktopLockMenuEventDualBoot:
+            loader_start_detached_with_gui_error(desktop->loader, "Dual Boot", NULL);
+            consumed = true;
+            break;
+
         default:
             break;
         }

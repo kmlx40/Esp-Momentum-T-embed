@@ -1,4 +1,53 @@
-# Momentum Firmware ESP32 Port
+# Esp-Momentum-T-embed (Custom Dual Boot Fork)
+
+Custom merged **Momentum Firmware ESP32-S3** build for **LilyGo T-Embed CC1101 / CC1101 Plus**, combining the **Bruce 1.17 Dual Boot** base from [Filip1x3/Momentum-Firmware-ESP32-Port](https://github.com/Filip1x3/Momentum-Firmware-ESP32-Port) with extra applications and UX improvements inspired by and ported from [ElicoftZ/Momuntum_Flipper_For_T_Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed).
+
+> **License:** This project is licensed under **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE) and [licenses/Momentum-Firmware-GPL-3.0.txt](licenses/Momentum-Firmware-GPL-3.0.txt). Because Flipper Zero, Momentum Firmware, Sor3nt's ESP32 Port, Filip1x3's fork, ElicoftZ's fork, and Bruce are distributed under GPL-3.0, derivative builds must remain GPL-3.0.
+
+## Added / Merged Features in This Fork
+
+- **Ported Applications (adapted to Bluedroid & ESP-IDF 5.4.1):**
+  - **Wardriving** — Wi-Fi & BLE wardriving logger (adapted from NimBLE to Bluedroid GAP scanning).
+  - **BLE Detector** — Bluetooth Low Energy tracker / advertisement scanner (adapted to Bluedroid GAP).
+  - **Macro Pad** — Programmable USB/BLE macro pad adapted for the T-Embed rotary encoder.
+  - **Power Profiler** — Battery voltage/fuel-gauge & USB power monitor.
+  - **Marauder** — Wi-Fi offensive/diagnostic suite launcher paired with `wlan_app` launch modes (`handshake`, `ssidspam`, `scan`).
+- **T-Embed CC1101 Plus NRF24 / CC1101 SPI Fix:** Retains the shared SPI2 CSN/CE pin initialization fix (`BOARD_PIN_NRF24_CSN` / `BOARD_PIN_NRF24_CE`).
+- **Boot Screen Selector (`Momentum → Interface → General → Boot Screen`):** Choose between **Spiral** (default), **Random Flipper**, and **Momentum**.
+- **External Dual Boot Shortcuts:** Switch to the companion **Bruce 1.17** firmware directly from the **Main Menu (`Dual Boot`)** or the **Control Centre (`Lock Menu`)** (no need to dig into Settings), and return via Bruce's **Momentum Port → Go back to Momentum Port** tab.
+- **Custom Device / Dolphin Name:** Set your own device name via **Momentum → Misc → Spoofing → Change Name** (`/ext/dolphin/name.settings`).
+
+## Build & Flash (Dual Boot)
+
+Requires **ESP-IDF v5.4.1** (`IDF_TARGET=esp32s3`, `FLIPPER_BOARD=lilygo_t_embed_cc1101`, `MOMENTUM_DUALBOOT=ON`):
+
+```powershell
+idf.py -B build_dualboot `
+  -D SDKCONFIG=build_dualboot/sdkconfig `
+  -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.esp32s3;sdkconfig.dualboot.defaults" `
+  -D IDF_TARGET=esp32s3 `
+  -D FLIPPER_BOARD=lilygo_t_embed_cc1101 `
+  -D MOMENTUM_DUALBOOT=ON build
+```
+
+If your device already has the Filip1x3 Dual Boot partition table, bootloader, and Bruce 1.17 companion flashed, update the Momentum app partition (`ota_0` at `0x10000`) with:
+
+```powershell
+python -m esptool --chip esp32s3 -p COM5 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x10000 build_dualboot/furi_esp32.bin
+```
+
+## Credits
+
+- [Filip1x3/Momentum-Firmware-ESP32-Port](https://github.com/Filip1x3/Momentum-Firmware-ESP32-Port) — Dual Boot partition layout, Bruce 1.17 return menu integration, Bluedroid stability & Web Flasher base
+- [ElicoftZ/Momuntum_Flipper_For_T_Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed) — Wardriving, BLE Detector, Macro Pad, Power Profiler, Marauder, and Spiral boot animation
+- [Sor3nt/Flipper-Zero-ESP32-Port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port) — Flipper Zero ESP32 port architecture
+- [Next-Flip/Momentum-Firmware](https://github.com/Next-Flip/Momentum-Firmware) — Momentum UI & assets
+- [BruceDevices/Bruce](https://github.com/BruceDevices/Bruce) — Bruce companion firmware
+- [Flipper Devices](https://github.com/flipperdevices/flipperzero-firmware) — Original Flipper Zero firmware (GPL-3.0)
+
+---
+
+# Momentum Firmware ESP32 Port (Upstream Documentation)
 
 Momentum-style firmware for **LilyGo T-Embed CC1101**, maintained by
 [Filip1x3](https://github.com/Filip1x3).

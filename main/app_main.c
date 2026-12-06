@@ -12,7 +12,9 @@
 #include <fw_ota/fw_dualboot.h>
 
 #include <esp_log.h>
+#include <esp_random.h>
 #include <esp_rom_uart.h>
+#include <math.h>
 #ifdef MOMENTUM_BOOT_DIAGNOSTICS
 #include <esp_rom_caps.h>
 #include <esp_rom_sys.h>
@@ -27,15 +29,65 @@
 
 static const char* TAG = "Main";
 
-static void momentum_boot_screen_show(void) {
+static void boot_screen_draw_spiral(Canvas* canvas) {
+    const float cx = 64.0f;
+    const float cy = 32.0f;
+    const int total_steps = 180;
+    const int batch = 12;
+
+    int prev_x = (int)cx;
+    int prev_y = (int)cy;
+    for(int step = 1; step <= total_steps; step++) {
+        float t = (float)step * 0.22f;
+        float r = (float)step * 0.38f;
+        int x = (int)(cx + r * cosf(t));
+        int y = (int)(cy + r * 0.56f * sinf(t));
+        if(x >= 0 && x < 128 && y >= 0 && y < 64 &&
+           prev_x >= 0 && prev_x < 128 && prev_y >= 0 && prev_y < 64) {
+            canvas_draw_line(canvas, prev_x, prev_y, x, y);
+        }
+        prev_x = x;
+        prev_y = y;
+        if(step % batch == 0) {
+            canvas_commit(canvas);
+            furi_delay_ms(30);
+        }
+    }
+
+    canvas_set_color(canvas, ColorWhite);
+    canvas_draw_rbox(canvas, 28, 21, 72, 22, 4);
+    canvas_set_color(canvas, ColorBlack);
+    canvas_draw_rframe(canvas, 28, 21, 72, 22, 4);
+    canvas_draw_icon(canvas, 33, 25, &I_Updating_Logo_62x15);
+    canvas_commit(canvas);
+    furi_delay_ms(450);
+}
+
+static void boot_screen_draw_random_flipper(Canvas* canvas) {
+    static const Icon* const flipper_icons[] = {
+        &I_DolphinDone_80x58,
+        &I_DolphinMafia_119x62,
+        &I_DolphinSaved_92x58,
+        &I_DolphinSuccess_91x55,
+        &I_DolphinWait_59x54,
+        &I_RFIDDolphinReceive_97x61,
+        &I_RFIDDolphinSend_97x61,
+        &I_iButtonDolphinVerySuccess_92x55,
+    };
+    const size_t count = sizeof(flipper_icons) / sizeof(flipper_icons[0]);
+    const Icon* icon = flipper_icons[esp_random() % count];
+    const int32_t x = (128 - (int32_t)icon->width) / 2;
+    const int32_t y = (64 - (int32_t)icon->height) / 2;
+    canvas_draw_icon(canvas, x > 0 ? x : 0, y > 0 ? y : 0, icon);
+    canvas_commit(canvas);
+    furi_delay_ms(850);
+}
+
+static void boot_screen_draw_momentum(Canvas* canvas) {
     /* Keep the stock striped Apps glyph on boot. A distinct Icon identity
      * prevents asset-pack Archive/Apps replacements from changing it, while
      * still sharing the original bitmap used by the built-in assets. */
     const Icon boot_apps_icon = I_Apps_10px;
-    Gui* gui = furi_record_open(RECORD_GUI);
-    Canvas* canvas = gui_direct_draw_acquire(gui);
-    canvas_reset(canvas);
-    canvas_set_color(canvas, ColorBlack);
 
     /* Direct port of Momentum-Firmware/furi/flipper.c boot drawing. */
     canvas_draw_icon(canvas, 33, 16, &I_Updating_Logo_62x15);
@@ -54,6 +106,27 @@ static void momentum_boot_screen_show(void) {
     canvas_draw_icon(canvas, 99, 44, &I_Hidden_window_9x8);
     canvas_commit(canvas);
     furi_delay_ms(500);
+}
+
+static void momentum_boot_screen_show(void) {
+    Gui* gui = furi_record_open(RECORD_GUI);
+    Canvas* canvas = gui_direct_draw_acquire(gui);
+    canvas_reset(canvas);
+    canvas_set_color(canvas, ColorBlack);
+
+    switch(momentum_settings.boot_screen) {
+    case BootScreenRandomFlipper:
+        boot_screen_draw_random_flipper(canvas);
+        break;
+    case BootScreenMomentum:
+        boot_screen_draw_momentum(canvas);
+        break;
+    case BootScreenSpiral:
+    default:
+        boot_screen_draw_spiral(canvas);
+        break;
+    }
+
     gui_direct_draw_release(gui);
     furi_record_close(RECORD_GUI);
 }

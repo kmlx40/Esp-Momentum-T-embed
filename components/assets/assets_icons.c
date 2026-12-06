@@ -1281,4 +1281,7 @@ const Icon I_Error_62x31 = {.width=62,.height=31,.frame_count=1,.frame_rate=0,.f
 const Icon I_Updating_32x40 = {.width=32,.height=40,.frame_count=1,.frame_rate=0,.frames=_I_Updating_32x40};
 const Icon I_iButtonDolphinVerySuccess_92x55 = {.width=92,.height=55,.frame_count=1,.frame_rate=0,.frames=_I_iButtonDolphinVerySuccess_92x55};
 const Icon I_iButtonKey_49x44 = {.width=49,.height=44,.frame_count=1,.frame_rate=0,.frames=_I_iButtonKey_49x44};
+const uint8_t _I_CC_DualBoot_16x16_0[] = {0x00,0x00,0x00,0xfc,0x07,0x02,0x08,0x02,0x08,0xe2,0x7f,0x12,0x80,0x12,0x80,0x12,0x80,0x12,0x80,0x12,0x80,0x1e,0x80,0x10,0x80,0x10,0x80,0x10,0x80,0xe0,0x7f,0x00,0x00};
+const uint8_t* const _I_CC_DualBoot_16x16[] = {_I_CC_DualBoot_16x16_0};
+const Icon I_CC_DualBoot_16x16 = {.width=16,.height=16,.frame_count=1,.frame_rate=0,.frames=_I_CC_DualBoot_16x16};
 

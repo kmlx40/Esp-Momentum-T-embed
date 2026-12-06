@@ -1,0 +1,489 @@
+#include "ble_detector_parse.h"
+
+#include <furi.h>
+#include <btshim.h>
+#include <gui/gui.h>
+#include <gui/view.h>
+#include <gui/view_dispatcher.h>
+#include <gui/modules/submenu.h>
+#include <esp_bt.h>
+#include <esp_bt_main.h>
+#include <esp_gap_ble_api.h>
+#include <esp_heap_caps.h>
+#include <bt_stack_lifecycle.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Starting sizes only: both lists grow on demand in PSRAM, so a busy room is
+ * no longer truncated at a fixed cap. The uint16_t counters are the real limit. */
+#define DETECTOR_RESULTS_CHUNK 32
+#define DETECTOR_RAW_CHUNK 96
+#define DETECTOR_COUNT_MAX 0xfffeu
+#define DETECTOR_EVENT_SELECT 1u
+#define DETECTOR_EVENT_UP 2u
+#define DETECTOR_EVENT_DOWN 3u
+#define DETECTOR_EVENT_TOGGLE 4u
+
+typedef struct {
+    uint8_t addr[6];
+    uint8_t addr_type;
+    int8_t rssi;
+    uint32_t last_seen;
+    uint32_t kinds;
+    char name[32];
+} DetectorRecord;
+
+typedef struct {
+    uint8_t addr[6];
+    uint8_t addr_type;
+    int8_t rssi;
+    uint32_t last_seen;
+    uint8_t adv[31];
+    uint8_t adv_len;
+    uint8_t scan_rsp[31];
+    uint8_t scan_rsp_len;
+} DetectorRawDevice;
+
+typedef struct {
+    Gui* gui;
+    ViewDispatcher* dispatcher;
+    Submenu* menu;
+    View* results_view;
+    bool radio_ready;
+    bool bt_was_enabled;
+    bool scanning;
+    bool in_results;
+    DetectorKind filter;
+    uint16_t selected;
+    DetectorRecord* records[DetectorKindCount];
+    uint16_t counts[DetectorKindCount];
+    uint16_t caps[DetectorKindCount];
+    DetectorRawDevice* raw;
+    uint16_t raw_count;
+    uint16_t raw_cap;
+    /* The GAP callback appends on the NimBLE task while the app tick walks the
+     * same array; a realloc without this could move it mid-iteration. */
+    FuriMutex* raw_mutex;
+} BleDetectorApp;
+
+static BleDetectorApp* detector_app;
+
+/* Grow a scan list in place: PSRAM first, internal heap as fallback, mirroring
+ * how the app struct itself is allocated. On failure the existing buffer is
+ * kept and the caller just stops recording new devices. */
+static bool
+    detector_grow(void** buffer, uint16_t* cap, uint16_t needed, size_t item, uint16_t chunk) {
+    if(needed <= *cap) return true;
+    uint32_t next = *cap ? (uint32_t)*cap * 2u : chunk;
+    while(next < needed) next *= 2u;
+    if(next > DETECTOR_COUNT_MAX) next = DETECTOR_COUNT_MAX;
+    if(needed > next) return false;
+    const size_t bytes = (size_t)next * item;
+    void* grown = heap_caps_realloc(*buffer, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if(!grown) grown = heap_caps_realloc(*buffer, bytes, MALLOC_CAP_8BIT);
+    if(!grown) return false;
+    memset((uint8_t*)grown + (size_t)*cap * item, 0, bytes - (size_t)*cap * item);
+    *buffer = grown;
+    *cap = (uint16_t)next;
+    return true;
+}
+
+static esp_ble_scan_params_t detector_scan_params = {
+    .scan_type = BLE_SCAN_TYPE_ACTIVE,
+    .own_addr_type = BLE_ADDR_TYPE_PUBLIC,
+    .scan_filter_policy = BLE_SCAN_FILTER_ALLOW_ALL,
+    .scan_interval = 0x50,
+    .scan_window = 0x30,
+    .scan_duplicate = BLE_SCAN_DUPLICATE_DISABLE,
+};
+
+static void detector_gap_event(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t* param) {
+    BleDetectorApp* app = detector_app;
+    if(!app) return;
+
+    switch(event) {
+    case ESP_GAP_BLE_SCAN_PARAM_SET_COMPLETE_EVT:
+        if(param->scan_param_cmpl.status == ESP_BT_STATUS_SUCCESS) {
+            esp_ble_gap_start_scanning(0);
+        }
+        break;
+
+    case ESP_GAP_BLE_SCAN_START_COMPLETE_EVT:
+        app->scanning = (param->scan_start_cmpl.status == ESP_BT_STATUS_SUCCESS);
+        break;
+
+    case ESP_GAP_BLE_SCAN_STOP_COMPLETE_EVT:
+        app->scanning = false;
+        break;
+
+    case ESP_GAP_BLE_SCAN_RESULT_EVT:
+        if(param->scan_rst.search_evt == ESP_GAP_SEARCH_INQ_RES_EVT) {
+            int found = -1;
+            furi_mutex_acquire(app->raw_mutex, FuriWaitForever);
+            for(uint16_t i = 0; i < app->raw_count; ++i) {
+                if(!memcmp(app->raw[i].addr, param->scan_rst.bda, 6) &&
+                   app->raw[i].addr_type == param->scan_rst.ble_addr_type) {
+                    found = (int)i;
+                    break;
+                }
+            }
+            if(found < 0) {
+                if(!detector_grow(
+                       (void**)&app->raw,
+                       &app->raw_cap,
+                       app->raw_count + 1,
+                       sizeof(DetectorRawDevice),
+                       DETECTOR_RAW_CHUNK)) {
+                    furi_mutex_release(app->raw_mutex);
+                    return;
+                }
+                found = app->raw_count++;
+                memset(&app->raw[found], 0, sizeof(DetectorRawDevice));
+                memcpy(app->raw[found].addr, param->scan_rst.bda, 6);
+                app->raw[found].addr_type = param->scan_rst.ble_addr_type;
+            }
+            DetectorRawDevice* raw = &app->raw[found];
+            raw->rssi = param->scan_rst.rssi;
+            raw->last_seen = furi_get_tick();
+            uint8_t adv_len = param->scan_rst.adv_data_len > 31 ? 31 : param->scan_rst.adv_data_len;
+            if(adv_len) {
+                raw->adv_len = adv_len;
+                memcpy(raw->adv, param->scan_rst.ble_adv, adv_len);
+            }
+            uint8_t rsp_len = param->scan_rst.scan_rsp_len > 31 ? 31 : param->scan_rst.scan_rsp_len;
+            if(rsp_len) {
+                raw->scan_rsp_len = rsp_len;
+                memcpy(
+                    raw->scan_rsp,
+                    param->scan_rst.ble_adv + param->scan_rst.adv_data_len,
+                    rsp_len);
+            }
+            furi_mutex_release(app->raw_mutex);
+        } else if(param->scan_rst.search_evt == ESP_GAP_SEARCH_INQ_CMPL_EVT) {
+            app->scanning = false;
+        }
+        break;
+
+    default:
+        break;
+    }
+}
+
+static bool detector_radio_start(BleDetectorApp* app) {
+    Bt* bt = furi_record_open(RECORD_BT);
+    app->bt_was_enabled = bt_is_enabled(bt);
+    bt_stop_stack(bt);
+    furi_record_close(RECORD_BT);
+    furi_delay_ms(50);
+
+    if(esp_bluedroid_get_status() != ESP_BLUEDROID_STATUS_UNINITIALIZED ||
+       esp_bt_controller_get_status() != ESP_BT_CONTROLLER_STATUS_IDLE) {
+        goto fail;
+    }
+
+    esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
+    if(esp_bt_controller_init(&bt_cfg) != ESP_OK) goto fail;
+    if(esp_bt_controller_enable(ESP_BT_MODE_BLE) != ESP_OK) goto fail;
+
+    esp_bluedroid_config_t bd_cfg = BT_BLUEDROID_INIT_CONFIG_DEFAULT();
+    if(esp_bluedroid_init_with_cfg(&bd_cfg) != ESP_OK) goto fail;
+    if(esp_bluedroid_enable() != ESP_OK) goto fail;
+    if(esp_ble_gap_register_callback(detector_gap_event) != ESP_OK) goto fail;
+
+    furi_mutex_acquire(app->raw_mutex, FuriWaitForever);
+    if(app->raw && app->raw_cap)
+        memset(app->raw, 0, (size_t)app->raw_cap * sizeof(DetectorRawDevice));
+    app->raw_count = 0;
+    furi_mutex_release(app->raw_mutex);
+    return true;
+
+fail:
+    bt_stack_deinit();
+    if(app->bt_was_enabled) {
+        Bt* restore = furi_record_open(RECORD_BT);
+        bt_start_stack(restore);
+        furi_record_close(RECORD_BT);
+    }
+    return false;
+}
+
+static bool detector_scan_start(BleDetectorApp* app) {
+    if(esp_ble_gap_set_scan_params(&detector_scan_params) != ESP_OK) return false;
+    app->scanning = true;
+    return true;
+}
+
+static void detector_scan_stop(BleDetectorApp* app) {
+    if(!app->scanning) return;
+    if(esp_bluedroid_get_status() == ESP_BLUEDROID_STATUS_ENABLED) {
+        esp_ble_gap_stop_scanning();
+        for(uint8_t i = 0; i < 20 && app->scanning; ++i) furi_delay_ms(10);
+    }
+    app->scanning = false;
+}
+
+static void detector_radio_stop(BleDetectorApp* app) {
+    detector_scan_stop(app);
+    if(app->radio_ready) {
+        bt_stack_deinit();
+        if(app->bt_was_enabled) {
+            Bt* bt = furi_record_open(RECORD_BT);
+            bt_start_stack(bt);
+            furi_record_close(RECORD_BT);
+        }
+    }
+    app->radio_ready = false;
+    app->bt_was_enabled = false;
+}
+
+static const char* detector_distance(int8_t rssi) {
+    if(rssi >= -45) return "VERY CLOSE";
+    if(rssi >= -60) return "NEAR";
+    if(rssi >= -75) return "NEARBY";
+    return "FAR";
+}
+
+static void detector_menu_callback(void* context, uint32_t index) {
+    BleDetectorApp* app = context;
+    app->filter = (DetectorKind)index;
+    app->in_results = true;
+    app->selected = 0;
+    view_dispatcher_switch_to_view(app->dispatcher, 1);
+    if(!app->radio_ready) {
+        app->radio_ready = detector_radio_start(app);
+    }
+    if(app->radio_ready && detector_scan_start(app)) app->scanning = true;
+}
+
+static bool detector_parse_device(DetectorRawDevice* device, DetectorMatch* match) {
+    DetectorMatch first = {0};
+    DetectorMatch second = {0};
+    if(device->adv_len && !ble_detector_parse(device->adv, device->adv_len, &first)) {
+        memset(&first, 0, sizeof(first));
+    }
+    if(device->scan_rsp_len && !ble_detector_parse(device->scan_rsp, device->scan_rsp_len, &second)) {
+        memset(&second, 0, sizeof(second));
+    }
+    memset(match, 0, sizeof(*match));
+    match->kinds = first.kinds | second.kinds;
+    match->signatures = first.signatures | second.signatures;
+    if(first.name[0]) strncpy(match->name, first.name, sizeof(match->name) - 1);
+    else if(second.name[0]) strncpy(match->name, second.name, sizeof(match->name) - 1);
+    return match->kinds != 0;
+}
+
+static void detector_store(DetectorKind kind, DetectorRawDevice* device, DetectorMatch* match) {
+    uint16_t count = detector_app->counts[kind];
+    int found = -1;
+    for(uint16_t i = 0; i < count; ++i) {
+        if(!memcmp(detector_app->records[kind][i].addr, device->addr, 6)) {
+            found = (int)i;
+            break;
+        }
+    }
+    if(found < 0) {
+        if(!detector_grow(
+               (void**)&detector_app->records[kind],
+               &detector_app->caps[kind],
+               count + 1,
+               sizeof(DetectorRecord),
+               DETECTOR_RESULTS_CHUNK))
+            return;
+        found = count++;
+        memset(&detector_app->records[kind][found], 0, sizeof(DetectorRecord));
+        memcpy(detector_app->records[kind][found].addr, device->addr, 6);
+        detector_app->records[kind][found].addr_type = device->addr_type;
+    }
+    DetectorRecord* record = &detector_app->records[kind][found];
+    record->rssi = device->rssi;
+    record->last_seen = device->last_seen;
+    record->kinds = match->kinds;
+    if(match->name[0]) strncpy(record->name, match->name, sizeof(record->name) - 1);
+    detector_app->counts[kind] = count;
+}
+
+static void detector_sync_results(BleDetectorApp* app) {
+    if(!app->radio_ready || !app->scanning) return;
+    /* Held across the walk because the GAP callback may grow (and therefore
+     * move) raw[] from the NimBLE task at any moment. */
+    furi_mutex_acquire(app->raw_mutex, FuriWaitForever);
+    for(uint16_t i = 0; i < app->raw_count; ++i) {
+        DetectorMatch match;
+        if(!detector_parse_device(&app->raw[i], &match)) continue;
+        for(DetectorKind kind = DetectorFlipper; kind < DetectorKindCount; ++kind) {
+            if(match.kinds & DETECTOR_BIT(kind)) detector_store(kind, &app->raw[i], &match);
+        }
+    }
+    furi_mutex_release(app->raw_mutex);
+    // All Scan is a separate list containing one row per detected category.
+    for(DetectorKind kind = DetectorFlipper; kind < DetectorKindCount; ++kind) {
+        uint16_t source_count = app->counts[kind];
+        for(uint16_t i = 0; i < source_count; ++i) {
+            DetectorRecord* source = &app->records[kind][i];
+            uint16_t all_count = app->counts[DetectorAll];
+            int found = -1;
+            for(uint16_t j = 0; j < all_count; ++j) {
+                DetectorRecord* row = &app->records[DetectorAll][j];
+                if(row->kinds == DETECTOR_BIT(kind) && !memcmp(row->addr, source->addr, 6)) {
+                    found = (int)j;
+                    break;
+                }
+            }
+            if(found < 0 &&
+               detector_grow(
+                   (void**)&app->records[DetectorAll],
+                   &app->caps[DetectorAll],
+                   all_count + 1,
+                   sizeof(DetectorRecord),
+                   DETECTOR_RESULTS_CHUNK)) {
+                found = all_count++;
+                memset(&app->records[DetectorAll][found], 0, sizeof(DetectorRecord));
+                memcpy(app->records[DetectorAll][found].addr, source->addr, 6);
+                app->records[DetectorAll][found].addr_type = source->addr_type;
+            }
+            if(found >= 0) {
+                DetectorRecord* row = &app->records[DetectorAll][found];
+                row->rssi = source->rssi;
+                row->last_seen = source->last_seen;
+                row->kinds = DETECTOR_BIT(kind);
+                strncpy(row->name, source->name, sizeof(row->name) - 1);
+            }
+            app->counts[DetectorAll] = all_count;
+        }
+    }
+}
+
+static DetectorRecord* detector_selected(BleDetectorApp* app) {
+    uint16_t count = app->counts[app->filter];
+    return count && app->selected < count ? &app->records[app->filter][app->selected] : NULL;
+}
+
+static const char* detector_record_label(BleDetectorApp* app, DetectorRecord* record) {
+    if(app->filter != DetectorAll) return detector_labels[app->filter];
+    for(DetectorKind kind = DetectorFlipper; kind < DetectorKindCount; ++kind) {
+        if(record->kinds == DETECTOR_BIT(kind)) return detector_labels[kind];
+    }
+    return "Detected device";
+}
+
+static void detector_draw(Canvas* canvas, void* model) {
+    BleDetectorApp* app = *(BleDetectorApp**)model;
+    canvas_clear(canvas);
+    canvas_set_font(canvas, FontPrimary);
+    char line[48];
+    snprintf(line, sizeof(line), "THE FOUND: %u", app->counts[app->filter]);
+    canvas_draw_str(canvas, 1, 9, line);
+    canvas_set_font(canvas, FontSecondary);
+    DetectorRecord* record = detector_selected(app);
+    canvas_draw_str(canvas, 1, 19, record ? detector_record_label(app, record) :
+                    (app->filter == DetectorAll ? "All Scan" : detector_labels[app->filter]));
+    if(record) {
+        snprintf(line, sizeof(line), "%u/%u %s", app->selected + 1, app->counts[app->filter],
+                 detector_distance(record->rssi));
+        canvas_draw_str(canvas, 1, 29, line);
+        snprintf(line, sizeof(line), "%02X:%02X:%02X:%02X:%02X:%02X", record->addr[0], record->addr[1],
+                 record->addr[2], record->addr[3], record->addr[4], record->addr[5]);
+        canvas_draw_str(canvas, 1, 40, line);
+        snprintf(line, sizeof(line), "%d dBm  %lus ago", record->rssi,
+                 (unsigned long)((furi_get_tick() - record->last_seen) / 1000));
+        canvas_draw_str(canvas, 1, 50, line);
+        if(record->name[0]) canvas_draw_str(canvas, 1, 60, record->name);
+    } else {
+        canvas_draw_str(canvas, 1, 35, app->scanning ? "Scanning..." : "Paused");
+        canvas_draw_str(canvas, 1, 52, "OK resume  Up/Down browse");
+    }
+}
+
+static bool detector_input(InputEvent* event, void* context) {
+    BleDetectorApp* app = context;
+    if(event->type != InputTypeShort && event->type != InputTypeRepeat) return false;
+    if(event->key == InputKeyUp || event->key == InputKeyDown || event->key == InputKeyOk) {
+        view_dispatcher_send_custom_event(app->dispatcher,
+            event->key == InputKeyUp ? DETECTOR_EVENT_UP :
+            event->key == InputKeyDown ? DETECTOR_EVENT_DOWN : DETECTOR_EVENT_TOGGLE);
+        return true;
+    }
+    return false;
+}
+
+static bool detector_back(void* context) {
+    BleDetectorApp* app = context;
+    if(!app->in_results) return false;
+    detector_scan_stop(app);
+    app->in_results = false;
+    view_dispatcher_switch_to_view(app->dispatcher, 0);
+    return true;
+}
+
+static bool detector_custom_event(void* context, uint32_t event) {
+    BleDetectorApp* app = context;
+    uint16_t count = app->counts[app->filter];
+    if(event == DETECTOR_EVENT_UP && count) app->selected = app->selected ? app->selected - 1 : count - 1;
+    else if(event == DETECTOR_EVENT_DOWN && count) app->selected = (app->selected + 1) % count;
+    else if(event == DETECTOR_EVENT_TOGGLE) {
+        if(app->scanning) {
+            detector_scan_stop(app);
+        } else if(app->radio_ready && detector_scan_start(app)) {
+            app->scanning = true;
+        }
+    }
+    view_commit_model(app->results_view, true);
+    return true;
+}
+
+static void detector_tick(void* context) {
+    BleDetectorApp* app = context;
+    detector_sync_results(app);
+    uint16_t count = app->counts[app->filter];
+    if(count && app->selected >= count) app->selected = count - 1;
+    view_commit_model(app->results_view, true);
+}
+
+int32_t ble_detector_app(void* args) {
+    UNUSED(args);
+    BleDetectorApp* app = heap_caps_calloc(1, sizeof(*app), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if(!app) app = calloc(1, sizeof(*app));
+    furi_check(app);
+    app->raw_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
+    furi_check(app->raw_mutex);
+    detector_app = app;
+    app->filter = DetectorAll;
+    app->gui = furi_record_open(RECORD_GUI);
+    app->dispatcher = view_dispatcher_alloc();
+    view_dispatcher_set_event_callback_context(app->dispatcher, app);
+    view_dispatcher_set_custom_event_callback(app->dispatcher, detector_custom_event);
+    view_dispatcher_set_navigation_event_callback(app->dispatcher, detector_back);
+    view_dispatcher_set_tick_event_callback(app->dispatcher, detector_tick, 500);
+    view_dispatcher_attach_to_gui(app->dispatcher, app->gui, ViewDispatcherTypeFullscreen);
+
+    app->menu = submenu_alloc();
+    view_dispatcher_add_view(app->dispatcher, 0, submenu_get_view(app->menu));
+    for(DetectorKind kind = DetectorAll; kind < DetectorKindCount; ++kind)
+        submenu_add_item(app->menu, detector_labels[kind], kind, detector_menu_callback, app);
+
+    app->results_view = view_alloc();
+    view_allocate_model(app->results_view, ViewModelTypeLockFree, sizeof(BleDetectorApp*));
+    *(BleDetectorApp**)view_get_model(app->results_view) = app;
+    view_commit_model(app->results_view, false);
+    view_set_context(app->results_view, app);
+    view_set_draw_callback(app->results_view, detector_draw);
+    view_set_input_callback(app->results_view, detector_input);
+    view_dispatcher_add_view(app->dispatcher, 1, app->results_view);
+
+    view_dispatcher_switch_to_view(app->dispatcher, 0);
+    view_dispatcher_run(app->dispatcher);
+    detector_radio_stop(app);
+    detector_app = NULL;
+    view_dispatcher_remove_view(app->dispatcher, 0);
+    view_dispatcher_remove_view(app->dispatcher, 1);
+    submenu_free(app->menu);
+    view_free(app->results_view);
+    view_dispatcher_free(app->dispatcher);
+    furi_record_close(RECORD_GUI);
+    for(DetectorKind kind = DetectorAll; kind < DetectorKindCount; ++kind)
+        heap_caps_free(app->records[kind]);
+    heap_caps_free(app->raw);
+    furi_mutex_free(app->raw_mutex);
+    heap_caps_free(app);
+    return 0;
+}

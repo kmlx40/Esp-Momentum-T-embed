@@ -51,6 +51,7 @@ typedef enum {
     DesktopLockMenuEventScreenSettings,
     DesktopLockMenuEventStealthModeOn,
     DesktopLockMenuEventStealthModeOff,
+    DesktopLockMenuEventDualBoot,
 
     DesktopMeshClientsEventPair,
     DesktopMeshClientsEventRemove,

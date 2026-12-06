@@ -30,7 +30,7 @@ static uint8_t s_top = 0; // index of the first visible item
 /* Index order and navigation are transplanted from Momentum-Firmware's
  * desktop_view_lock_menu.c. Hardware calls below are mapped to ESP32 APIs. */
 typedef enum {
-    DesktopLockMenuIndexLefthandedMode,
+    DesktopLockMenuIndexDualBoot,
     DesktopLockMenuIndexSettings,
     DesktopLockMenuIndexDarkMode,
     DesktopLockMenuIndexLock,
@@ -61,6 +61,9 @@ static void lock_menu_build_items(bool usb_available, bool qflipper_on, bool bt_
     /* Web-Filesystem: SoftAP + HTTP file server for the SD; board-independent
      * (WiFi is on every target). */
     s_items[s_item_count++] = (LockMenuItem){"Web-Filesystem", DesktopLockMenuEventWebFs};
+#ifdef MOMENTUM_DUALBOOT
+    s_items[s_item_count++] = (LockMenuItem){"Dual Boot", DesktopLockMenuEventDualBoot};
+#endif
 
 }
 
@@ -152,6 +155,8 @@ static const char* lock_menu_item_short_label(uint8_t idx) {
         return "WebFS";
     case DesktopLockMenuEventMeshClients:
         return "Mesh";
+    case DesktopLockMenuEventDualBoot:
+        return "Boot";
     default:
         return "?";
     }
@@ -208,9 +213,8 @@ static void desktop_lock_menu_draw_momentum(
         }
 
         switch(i) {
-        case DesktopLockMenuIndexLefthandedMode:
-            icon = &I_CC_LefthandedMode_16x16;
-            enabled = furi_hal_rtc_is_flag_set(FuriHalRtcFlagHandOrient);
+        case DesktopLockMenuIndexDualBoot:
+            icon = &I_CC_DualBoot_16x16;
             break;
         case DesktopLockMenuIndexSettings:
             icon = &I_CC_Settings_16x16;
@@ -531,12 +535,8 @@ bool desktop_lock_menu_input_callback(InputEvent* event, void* context) {
     } else if(event->key == InputKeyOk && event->type == InputTypeShort &&
               !editing_slider && !started_slider_edit) {
         switch(idx) {
-        case DesktopLockMenuIndexLefthandedMode:
-            if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagHandOrient)) {
-                furi_hal_rtc_reset_flag(FuriHalRtcFlagHandOrient);
-            } else {
-                furi_hal_rtc_set_flag(FuriHalRtcFlagHandOrient);
-            }
+        case DesktopLockMenuIndexDualBoot:
+            desktop_event = DesktopLockMenuEventDualBoot;
             break;
         case DesktopLockMenuIndexSettings:
             desktop_event = DesktopLockMenuEventSettings;

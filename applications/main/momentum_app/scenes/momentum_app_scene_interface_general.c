@@ -34,6 +34,21 @@ static void momentum_app_scene_interface_general_popup_overlay_changed(VariableI
     app->save_settings = true;
 }
 
+static const char* const boot_screen_names[BootScreenStyleCount] = {
+    "Spiral",
+    "Random Flipper",
+    "Momentum",
+};
+
+static void momentum_app_scene_interface_general_boot_screen_changed(VariableItem* item) {
+    MomentumApp* app = variable_item_get_context(item);
+    uint8_t value = variable_item_get_current_value_index(item);
+    if(value >= BootScreenStyleCount) value = BootScreenSpiral;
+    variable_item_set_current_value_text(item, boot_screen_names[value]);
+    momentum_settings.boot_screen = (BootScreenStyle)value;
+    app->save_settings = true;
+}
+
 void momentum_app_scene_interface_general_on_enter(void* context) {
     MomentumApp* app = context;
     VariableItemList* var_item_list = app->var_item_list;
@@ -67,6 +82,18 @@ void momentum_app_scene_interface_general_on_enter(void* context) {
         app);
     variable_item_set_current_value_index(item, momentum_settings.popup_overlay);
     variable_item_set_current_value_text(item, momentum_settings.popup_overlay ? "ON" : "OFF");
+
+    item = variable_item_list_add(
+        var_item_list,
+        "Boot Screen",
+        BootScreenStyleCount,
+        momentum_app_scene_interface_general_boot_screen_changed,
+        app);
+    const uint8_t boot_idx = (uint8_t)momentum_settings.boot_screen < BootScreenStyleCount ?
+                                 (uint8_t)momentum_settings.boot_screen :
+                                 0;
+    variable_item_set_current_value_index(item, boot_idx);
+    variable_item_set_current_value_text(item, boot_screen_names[boot_idx]);
 
     variable_item_list_set_enter_callback(
         var_item_list, momentum_app_scene_interface_general_var_item_list_callback, app);

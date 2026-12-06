@@ -88,6 +88,14 @@ APPS = [
 
 # Boards without NFC / IR hardware – exclude the corresponding apps
 _board = os.environ.get("FLIPPER_BOARD", "")
+if _board == "lilygo_t_embed_cc1101":
+    APPS.extend([
+        "power_profiler",
+        "ble_detector",
+        "macro_pad",
+        "wardriving",
+        "marauder",
+    ])
 if os.environ.get("MOMENTUM_DUALBOOT") == "ON" and _board == "lilygo_t_embed_cc1101":
     APPS.append("dualboot_settings")
 if _board != "lilygo_t_embed_cc1101":

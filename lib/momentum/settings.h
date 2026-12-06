@@ -66,6 +66,13 @@ typedef enum {
     BrowserPathModeCount,
 } BrowserPathMode;
 
+typedef enum {
+    BootScreenSpiral,
+    BootScreenRandomFlipper,
+    BootScreenMomentum,
+    BootScreenStyleCount,
+} BootScreenStyle;
+
 typedef struct {
     char asset_pack[ASSET_PACKS_NAME_LEN];
     uint32_t anim_speed;
@@ -110,6 +117,7 @@ typedef struct {
     // New destructive functionality must be explicitly acknowledged after migration.
     bool bad_pins_format_confirmed;
     bool auto_lock_with_pin;
+    BootScreenStyle boot_screen;
 } MomentumSettings;
 
 void momentum_settings_save(void);
