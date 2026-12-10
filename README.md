@@ -320,16 +320,12 @@ the complete modified companion source, build configuration and GPL license.
 
 ## Credits and licensing
 
-- [Sor3nt / Flipper-Zero-ESP32-Port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port)
-  — ESP32 platform port and application/hardware foundation.
-- [Next-Flip / Momentum Firmware](https://github.com/Next-Flip/Momentum-Firmware)
-  — Momentum code, interface and assets adapted for this fork.
-- [BruceDevices / Bruce](https://github.com/BruceDevices/firmware)
-  — optional stable Bruce 1.17 companion. Corresponding modified source and its GPL-3.0
-  license are supplied with the Dual Boot release.
-- [Flipper Devices](https://github.com/flipperdevices/flipperzero-firmware)
-  and the respective application/library contributors.
-- [Filip1x3](https://github.com/Filip1x3) — this fork and T-Embed integration.
+- [Filip1x3 / Momentum-Firmware-ESP32-Port](https://github.com/Filip1x3/Momentum-Firmware-ESP32-Port) — Base for this fork, including the Dual Boot partition layout, Bruce 1.17 return-menu integration, Bluedroid stability work, and web flasher foundation.
+- [ElicoftZ / Momuntum_Flipper_For_T_Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed) — Reference for Wardriving, BLE Detector, Macro Pad, Power Profiler, Marauder, and the Spiral boot animation.
+- [Sor3nt / Flipper-Zero-ESP32-Port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port) — ESP32 port architecture and board support.
+- [Next-Flip / Momentum Firmware](https://github.com/Next-Flip/Momentum-Firmware) — Momentum interface, code, and assets.
+- [BruceDevices / Bruce](https://github.com/BruceDevices/firmware/tree/1.17) — Bruce 1.17 companion firmware. The Dual Boot release includes its corresponding modified source and GPL-3.0 license.
+- [Flipper Devices](https://github.com/flipperdevices/flipperzero-firmware) — Original Flipper Zero firmware (GPL-3.0), alongside the respective application and library contributors.
 
 Original copyright/license notices are retained in source files and libraries.
 The Momentum GPL-3.0 license is included in
