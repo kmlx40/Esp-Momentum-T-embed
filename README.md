@@ -70,7 +70,7 @@ This is an independent project, not an official Momentum or Flipper Devices rele
 </p>
 
 Photos show the port running on a real T-Embed CC1101. Colors and graphics depend
-on the selected screen theme and asset pack.
+on the selected screen theme and asset pack.by [Filip1x3]
 
 ## Supported board
 
