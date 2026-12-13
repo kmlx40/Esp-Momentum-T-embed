@@ -30,7 +30,7 @@ static void about_draw(Canvas* canvas, void* context) {
         snprintf(model_text, sizeof(model_text), "Model: %s", furi_hal_version_get_model_code());
         canvas_draw_str(canvas, 0, 19, model_text);
         canvas_draw_str(canvas, 0, 29, "Esp-Momentum-T-embed");
-        canvas_draw_str(canvas, 0, 39, "v2.0.1 | T-Embed CC1101+");
+        canvas_draw_str(canvas, 0, 39, "v2.1.0 | T-Embed CC1101+");
         canvas_set_custom_u8g2_font(canvas, u8g2_font_4x6_tr);
         canvas_draw_str(canvas, 0, 48, "github.com/kmlx40/");
         canvas_draw_str(canvas, 0, 55, "Esp-Momentum-T-embed");

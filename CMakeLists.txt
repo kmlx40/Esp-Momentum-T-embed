@@ -55,10 +55,22 @@ string(REGEX REPLACE ".*\"([^\"]+)\".*" "\\1" PROJECT_VER "${_furi_ver_line}")
 if(NOT PROJECT_VER)
     message(FATAL_ERROR "FURI_ESP32_VERSION not found in components/toolbox/fw_version.h")
 endif()
+set(_furi_ver_clean "${PROJECT_VER}")
 message(STATUS "Firmware version (PROJECT_VER): ${PROJECT_VER}")
 if(MOMENTUM_DUALBOOT)
     string(APPEND PROJECT_VER "-db1")
 endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(tembed_momentum_kmlx_v2.0.1)
+# Keep ESP-IDF project_name="furi_esp32" in esp_app_desc so Bruce 1.17 Dual Boot
+# and FW OTA recognize Momentum, while also emitting tembed_momentum_kmlx_v2.1.0.bin.
+project(furi_esp32)
+
+if(TARGET gen_project_binary)
+    add_custom_command(
+        TARGET gen_project_binary POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_BINARY_DIR}/furi_esp32.bin"
+            "${CMAKE_BINARY_DIR}/tembed_momentum_kmlx_v${_furi_ver_clean}.bin"
+    )
+endif()

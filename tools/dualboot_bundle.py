@@ -114,7 +114,7 @@ def make_bundle(momentum: Path, bruce: Path, output: Path):
             "Unsafe SDK factory image was not quarantined; use only the segmented dual-boot build")
     read_table(momentum / "partition_table/partition-table.bin")
     read_table(bruce_build / "partitions.bin")
-    momentum_info = inspect_image(momentum / "tembed_momentum_kmlx_v2.0.1.bin", "tembed_momentum_kmlx_v2.0.1")
+    momentum_info = inspect_image(momentum / "tembed_momentum_kmlx_v2.1.0.bin", "furi_esp32")
     bruce_info = inspect_image(bruce_build / "firmware.bin", "bruce_mntm_db1")
     inspect_image(momentum / "bootloader/bootloader.bin", max_size=0x8000)
     boot_selector = (momentum / "ota_data_initial.bin").read_bytes()
@@ -135,7 +135,7 @@ def make_bundle(momentum: Path, bruce: Path, output: Path):
     sources = [
         (0, "bootloader.bin", momentum / "bootloader/bootloader.bin"),
         (0x8000, "partition-table.bin", momentum / "partition_table/partition-table.bin"),
-        (0x10000, "momentum-dualboot.bin", momentum / "tembed_momentum_kmlx_v2.0.1.bin"),
+        (0x10000, "momentum-dualboot.bin", momentum / "tembed_momentum_kmlx_v2.1.0.bin"),
         (0x600000, "bruce-dualboot.bin", bruce_build / "firmware.bin"),
         (0xBF0000, "ota_data_initial.bin", momentum / "ota_data_initial.bin"),
     ]

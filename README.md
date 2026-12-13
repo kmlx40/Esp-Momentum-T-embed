@@ -1,6 +1,6 @@
 # Esp-Momentum-T-embed (Custom Dual Boot Fork)
 
-Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.1`) for **LilyGo T-Embed CC1101 / CC1101 Plus**, combining the **Bruce 1.17 Dual Boot** partition layout (`ota_0` / `ota_1`) from [Filip1x3/Momentum-Firmware-ESP32-Port](https://github.com/Filip1x3/Momentum-Firmware-ESP32-Port) with applications and features from [ElicoftZ/Momuntum_Flipper_For_T_Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed).
+Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.1.0`) for **LilyGo T-Embed CC1101 / CC1101 Plus**, combining the **Bruce 1.17 Dual Boot** partition layout (`ota_0` / `ota_1`) from [Filip1x3/Momentum-Firmware-ESP32-Port](https://github.com/Filip1x3/Momentum-Firmware-ESP32-Port) with applications and features from [ElicoftZ/Momuntum_Flipper_For_T_Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed).
 
 > **License:** Licensed under **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE) and [licenses/Momentum-Firmware-GPL-3.0.txt](licenses/Momentum-Firmware-GPL-3.0.txt).
 
@@ -16,14 +16,14 @@ Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.1
   - **Settings**: Includes **Momentum** settings directly inside Settings (`Momentum → Interface → General → Desktop Anim` to switch between **Swirl** and **Flipper**, and **About** points to `github.com/kmlx40/Esp-Momentum-T-embed`).
 - **Stock Boot Splash & Embedded Desktop Swirl:** Preserves the original Momentum boot logo (`MNTN`) in your chosen LCD color, while the post-boot and Back-button desktop shows the embedded 17-frame **Swirl** animation (or built-in **Flipper** when selected in settings, even without SD `dolphin/` files).
 - **Wardriving + UART NMEA GPS:** Supports Wi-Fi, BLE (Bluedroid GAP), and Sub-GHz wardriving, FindMy tracker tagging/emulation, offline `apdb.bin` geolocation, and non-blocking external UART NMEA GPS (`GPIO43 TX / GPIO44 RX`, `9600 baud`).
-- **Dual Boot (`ota_0` ↔ `ota_1`):** Accessible from both **Control Centre** and the **Main Menu (`Dual Boot`)**, switching between Momentum and companion **Bruce 1.17**.
+- **Dual Boot (`ota_0` ↔ `ota_1`) + Custom `.bin` Support:** Accessible from both **Control Centre** and the **Main Menu (`Dual Boot`)**. Includes native two-way switching with **Bruce 1.17** plus **`Flash Custom .bin`** to flash and boot any valid ESP32-S3 app `.bin` from SD card (`/ext` or `/ext/bins`) directly into `ota_1` (`0x600000`) while keeping Momentum (`ota_0`) and NVS intact.
 
-## Easy Flashing Guide (`v2.0.1`)
+## Easy Flashing Guide (`v2.1.0`)
 
 ### Option 1: Spacehuhn Web Flasher (Browser, No Install Required)
 
 1. Open **[esptool.spacehuhn.com](https://esptool.spacehuhn.com)** in **Google Chrome** or **Microsoft Edge**.
-2. Download the binaries (and `sdcard.zip`) from **[Releases (v2.0.1)](https://github.com/kmlx40/Esp-Momentum-T-embed/releases/tag/v2.0.1)**.
+2. Download the binaries (and `sdcard.zip`) from **[Releases (v2.1.0)](https://github.com/kmlx40/Esp-Momentum-T-embed/releases/tag/v2.1.0)**.
 3. Extract `sdcard.zip` directly to the root of a **FAT32** microSD card and insert it into your T-Embed.
 4. Hold the **BOOT** button on your T-Embed CC1101 / CC1101 Plus while plugging in USB-C to enter Download Mode.
 5. Click **Connect** and select your ESP32-S3 COM/Serial port *(do **not** click Erase if you want to keep existing NVS/settings)*.
@@ -35,7 +35,7 @@ Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.1
 | --- | --- |
 | `0x0` | `bootloader.bin` |
 | `0x8000` | `partition-table.bin` |
-| `0x10000` | `tembed_momentum_kmlx_v2.0.1.bin` |
+| `0x10000` | `tembed_momentum_kmlx_v2.1.0.bin` |
 | `0x600000` | `bruce-dualboot-1.17.bin` |
 | `0xBF0000` | `ota_data_initial.bin` |
 
@@ -43,7 +43,7 @@ Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.1
 
 | Offset | File |
 | --- | --- |
-| `0x10000` | `tembed_momentum_kmlx_v2.0.1.bin` |
+| `0x10000` | `tembed_momentum_kmlx_v2.1.0.bin` |
 | `0xBF0000` | `ota_data_initial.bin` |
 
 7. Click **Program**. Once finished, press **Reset** once on your T-Embed (or unplug/replug USB-C).
@@ -56,12 +56,12 @@ pip install esptool
 
 **Fresh Dual Boot Install:**
 ```bash
-python -m esptool --chip esp32s3 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 tembed_momentum_kmlx_v2.0.1.bin 0x600000 bruce-dualboot-1.17.bin 0xBF0000 ota_data_initial.bin
+python -m esptool --chip esp32s3 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 tembed_momentum_kmlx_v2.1.0.bin 0x600000 bruce-dualboot-1.17.bin 0xBF0000 ota_data_initial.bin
 ```
 
 **Momentum Update Only:**
 ```bash
-python -m esptool --chip esp32s3 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x10000 tembed_momentum_kmlx_v2.0.1.bin 0xBF0000 ota_data_initial.bin
+python -m esptool --chip esp32s3 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x10000 tembed_momentum_kmlx_v2.1.0.bin 0xBF0000 ota_data_initial.bin
 ```
 
 ## Build (ESP-IDF v5.4.1)
@@ -75,7 +75,7 @@ idf.py -B build_dualboot `
   -D MOMENTUM_DUALBOOT=ON build
 ```
 
-Output firmware image: `build_dualboot/tembed_momentum_kmlx_v2.0.1.bin` (flash to `0x10000` on Dual Boot partition layout without overwriting Bruce at `0x600000`).
+Output firmware image: `build_dualboot/tembed_momentum_kmlx_v2.1.0.bin` (flash to `0x10000` on Dual Boot partition layout without overwriting Bruce at `0x600000`).
 
 ## Credits
 

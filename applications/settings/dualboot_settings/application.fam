@@ -3,8 +3,8 @@ App(
     name="Dual Boot",
     apptype=FlipperAppType.APP,
     entry_point="dualboot_settings_app",
-    requires=["gui", "dialogs", "storage"],
-    stack_size=4 * 1024,
+    requires=["gui", "dialogs", "storage", "notification"],
+    stack_size=6 * 1024,
     icon="A_DualBoot_14",
     order=95,
 )
