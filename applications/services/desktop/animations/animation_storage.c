@@ -1,5 +1,6 @@
 
 #include <stdint.h>
+#include <strings.h>
 #include <flipper_format/flipper_format.h>
 #include <furi.h>
 #include <core/dangerous_defines.h>
@@ -29,6 +30,10 @@ static void animation_handler_select_manifest(void) {
     FuriString* anim_dir = furi_string_alloc();
     FuriString* manifest = furi_string_alloc();
     bool use_asset_pack = asset_file_valid_name(momentum_settings.asset_pack);
+    if(use_asset_pack && momentum_settings.boot_screen == BootScreenRandomFlipper &&
+       strcasecmp(momentum_settings.asset_pack, "Swirl") == 0) {
+        use_asset_pack = false;
+    }
     if(use_asset_pack) {
         furi_string_printf(
             anim_dir, "%s/%s/Anims", ASSET_PACKS_PATH, momentum_settings.asset_pack);

@@ -458,6 +458,18 @@ static void loader_menu_build_menu(LoaderMenuApp* app) {
 
     if(loader_menu_build_from_momentum_file(app)) goto populate_menu;
 
+    /* Bruce-style top entries: WiFi 1st, Bluetooth 2nd. */
+    static const char* const priority_external[] = {"wlan", "ble_spam"};
+    for(size_t p = 0; p < COUNT_OF(priority_external); ++p) {
+        for(size_t i = 0; i < FLIPPER_EXTERNAL_APPS_COUNT; ++i) {
+            if(FLIPPER_EXTERNAL_APPS[i].path &&
+               strcmp(FLIPPER_EXTERNAL_APPS[i].path, priority_external[p]) == 0 &&
+               !menu_custom_is_hidden(&app->custom, FLIPPER_EXTERNAL_APPS[i].path)) {
+                loader_menu_entries_add(app, LoaderMenuEntryKindExternal, (uint32_t)i);
+            }
+        }
+    }
+
     for(size_t i = 0; i < FLIPPER_APPS_COUNT; ++i) {
         if(!FLIPPER_APPS[i].appid ||
            strcmp(FLIPPER_APPS[i].appid, "dualboot_settings") == 0 ||
@@ -468,7 +480,9 @@ static void loader_menu_build_menu(LoaderMenuApp* app) {
     }
 
     for(size_t i = 0; i < FLIPPER_EXTERNAL_APPS_COUNT; ++i) {
-        if(FLIPPER_EXTERNAL_APPS[i].path &&
+        if(!FLIPPER_EXTERNAL_APPS[i].path ||
+           strcmp(FLIPPER_EXTERNAL_APPS[i].path, "wlan") == 0 ||
+           strcmp(FLIPPER_EXTERNAL_APPS[i].path, "ble_spam") == 0 ||
            menu_custom_is_hidden(&app->custom, FLIPPER_EXTERNAL_APPS[i].path)) {
             continue;
         }

@@ -37,12 +37,6 @@ static MarauderApp* marauder_app_alloc(void) {
     view_dispatcher_add_view(
         app->view_dispatcher, MarauderAppViewLoading, loading_get_view(app->loading));
 
-    /* Snapshot whatever the user's shell-color setting currently has -- the
-     * green tint itself is applied/restored per-scene (see scene_main.c),
-     * since it must come off again before handing the screen to a launched
-     * app and reapply only once we're back. This is the value everything
-     * ultimately restores to. */
-    app->saved_fg_color = furi_hal_display_get_fg_color();
     app->loader = furi_record_open(RECORD_LOADER);
 
     return app;
@@ -53,7 +47,6 @@ static void marauder_app_free(MarauderApp* app) {
 
     furi_record_close(RECORD_LOADER);
     app->loader = NULL;
-    furi_hal_display_set_fg_color(app->saved_fg_color);
 
     view_dispatcher_remove_view(app->view_dispatcher, MarauderAppViewSubmenu);
     submenu_free(app->submenu);

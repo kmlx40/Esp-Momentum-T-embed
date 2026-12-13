@@ -1,37 +1,5 @@
 #include "../marauder_app_i.h"
 
-/* RGB888 -> RGB565 with the ESP32-S3 SPI byte swap. Same formula as
- * color_picker_pack_swap() in notification_settings_color_picker.c --
- * mirrored here rather than shared, since that one is file-local static. */
-static inline uint16_t marauder_pack_swap(uint8_t r, uint8_t g, uint8_t b) {
-    uint16_t v = ((uint16_t)(r & 0xF8) << 8) | ((uint16_t)(g & 0xFC) << 3) | (b >> 3);
-    return ((v & 0xFF) << 8) | (v >> 8);
-}
-
-/* Classic pentest-tool green. Applied only while this scene (Marauder's own
- * menu/about screens) is what's on screen -- see marauder_launch() and the
- * loader pubsub callback below for where it comes off and back on. */
-#define MARAUDER_INK_R 0x00
-#define MARAUDER_INK_G 0xFF
-#define MARAUDER_INK_B 0x00
-
-static void marauder_apply_ink(void) {
-    furi_hal_display_set_fg_color(
-        marauder_pack_swap(MARAUDER_INK_R, MARAUDER_INK_G, MARAUDER_INK_B));
-}
-
-/* Fires on every loader event; only LoaderEventTypeNoMoreAppsInQueue means
- * something -- the launched app-chain has fully unwound and the loader has
- * handed focus back to us. Same signal archive_scene_browser.c subscribes to
- * for its own "I'm back on top" refresh. */
-static void marauder_loader_callback(const void* message, void* context) {
-    furi_assert(context);
-    const LoaderEvent* event = message;
-    if(event->type == LoaderEventTypeNoMoreAppsInQueue) {
-        marauder_apply_ink();
-    }
-}
-
 /* Every leaf either launches an existing app (the loader's own
  * loader_start_with_gui_error(), same as tapping it from the OS main menu)
  * or, marked "deep link" below, jumps straight past that app's own main menu
@@ -89,10 +57,6 @@ void marauder_scene_main_on_enter(void* context) {
         app->submenu, "About / Credits", MarauderMainIndexAbout,
         marauder_scene_main_submenu_cb, app);
 
-    marauder_apply_ink();
-    app->loader_stop_subscription =
-        furi_pubsub_subscribe(loader_get_pubsub(app->loader), marauder_loader_callback, app);
-
     view_dispatcher_switch_to_view(app->view_dispatcher, MarauderAppViewSubmenu);
 }
 
@@ -133,8 +97,6 @@ void marauder_scene_main_on_enter(void* context) {
 #define MARAUDER_LOADING_SETTLE_MS 600
 
 static void marauder_launch(MarauderApp* app, const char* name, const char* args) {
-    furi_hal_display_set_fg_color(app->saved_fg_color);
-
     view_dispatcher_switch_to_view(app->view_dispatcher, MarauderAppViewLoading);
     furi_delay_ms(MARAUDER_LOADING_SETTLE_MS);
 

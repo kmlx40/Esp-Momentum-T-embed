@@ -1,5 +1,6 @@
 #include <gui/view_stack.h>
 #include <stdint.h>
+#include <strings.h>
 #include <furi.h>
 #include <furi_hal.h>
 #include <dolphin/dolphin.h>
@@ -369,6 +370,12 @@ static bool animation_manager_is_valid_idle_animation(
 
     bool result = true;
 
+    if(momentum_settings.boot_screen == BootScreenRandomFlipper &&
+       (strcasecmp(info->name, "Swirl_128x64") == 0 ||
+        strcasecmp(info->name, "swirl") == 0)) {
+        return false;
+    }
+
     if(!strcmp(info->name, BAD_BATTERY_ANIMATION_NAME)) {
         Power* power = furi_record_open(RECORD_POWER);
         bool battery_is_well = power_is_battery_healthy(power);
@@ -549,7 +556,12 @@ void animation_manager_load_and_continue_animation(AnimationManager* animation_m
     } else if(animation_manager->state == AnimationManagerStateFreezedIdle) { //-V547
         /* check if we missed some system notifications, and set current_animation */
         bool blocked = animation_manager_check_blocking(animation_manager);
-        if(!blocked &&
+        const char* freezed_name = furi_string_get_cstr(animation_manager->freezed_animation_name);
+        const bool want_swirl = (momentum_settings.boot_screen == BootScreenSwirl);
+        const bool was_swirl =
+            (strcasecmp(freezed_name, "Swirl_128x64") == 0) ||
+            (strcasecmp(freezed_name, "swirl") == 0);
+        if(!blocked && (want_swirl == was_swirl) &&
            strcmp(animation_manager->freezed_asset_pack, momentum_settings.asset_pack) == 0) {
             /* if no blocking - try restore last one idle */
             StorageAnimation* restore_animation = animation_storage_find_animation(

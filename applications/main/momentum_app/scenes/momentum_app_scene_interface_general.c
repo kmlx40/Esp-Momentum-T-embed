@@ -119,5 +119,9 @@ bool momentum_app_scene_interface_general_on_event(void* context, SceneManagerEv
 
 void momentum_app_scene_interface_general_on_exit(void* context) {
     MomentumApp* app = context;
+    if(app->save_settings) {
+        momentum_settings_save();
+        app->save_settings = false;
+    }
     variable_item_list_reset(app->var_item_list);
 }
