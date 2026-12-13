@@ -8,7 +8,7 @@ from pathlib import Path
 from dualboot_bundle import inspect_image, check_write_ranges, read_csv, read_table, EXPECTED
 from build_dualboot import check_bruce_source, BRUCE_COMMIT, BRUCE_RELEASE
 
-def image(project="tembed_momentum_kmlx_v2.0.0", version="2.0.0-db1", chip=9):
+def image(project="tembed_momentum_kmlx_v2.0.1", version="2.0.1-db1", chip=9):
     header = bytearray(24)
     header[0:2] = bytes([0xE9, 1])
     struct.pack_into("<H", header, 12, chip)
@@ -28,13 +28,13 @@ class BundleTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.path = Path(self.directory.name) / "app.bin"
     def tearDown(self): self.directory.cleanup()
-    def inspect(self, data, project="tembed_momentum_kmlx_v2.0.0", **kwargs):
+    def inspect(self, data, project="tembed_momentum_kmlx_v2.0.1", **kwargs):
         self.path.write_bytes(data)
         return inspect_image(self.path, project, **kwargs)
-    def test_valid_momentum(self): self.assertEqual(self.inspect(image())["project"], "tembed_momentum_kmlx_v2.0.0")
+    def test_valid_momentum(self): self.assertEqual(self.inspect(image())["project"], "tembed_momentum_kmlx_v2.0.1")
     def test_valid_bruce(self): self.inspect(image("bruce_mntm_db1", "1.16-db1"), "bruce_mntm_db1")
     def test_reject_stock(self):
-        with self.assertRaises(ValueError): self.inspect(image(version="2.0.0"))
+        with self.assertRaises(ValueError): self.inspect(image(version="2.0.1"))
     def test_wrong_project(self):
         with self.assertRaises(ValueError): self.inspect(image("stock-bruce"))
     def test_wrong_chip(self):

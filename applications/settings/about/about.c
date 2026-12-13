@@ -79,7 +79,7 @@ static DialogMessageButton kmlx_info_screen(DialogsApp* dialogs, DialogMessage* 
     const char* screen_text =
         "github.com/kmlx40/\n"
         "Esp-Momentum-T-embed\n"
-        "v2.0.0 | T-Embed CC1101+";
+        "v2.0.1 | T-Embed CC1101+";
 
     dialog_message_set_header(message, screen_header, 0, 0, AlignLeft, AlignTop);
     dialog_message_set_text(message, screen_text, 0, 14, AlignLeft, AlignTop);

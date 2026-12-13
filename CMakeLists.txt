@@ -61,4 +61,4 @@ if(MOMENTUM_DUALBOOT)
 endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(tembed_momentum_kmlx_v2.0.0)
+project(tembed_momentum_kmlx_v2.0.1)

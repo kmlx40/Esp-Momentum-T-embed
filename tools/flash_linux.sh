@@ -83,7 +83,7 @@ fi
 # ---- check binaries are present ---------------------------------------------
 BOOTLOADER="$DIR/bootloader/bootloader.bin"
 PARTITIONS="$DIR/partition_table/partition-table.bin"
-FIRMWARE="$DIR/tembed_momentum_kmlx_v2.0.0.bin"
+FIRMWARE="$DIR/tembed_momentum_kmlx_v2.0.1.bin"
 
 [[ -f "$BOOTLOADER" ]] || die "Missing bootloader: $BOOTLOADER"
 [[ -f "$PARTITIONS" ]] || die "Missing partition table: $PARTITIONS"

@@ -1,6 +1,6 @@
 # Esp-Momentum-T-embed (Custom Dual Boot Fork)
 
-Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.0`) for **LilyGo T-Embed CC1101 / CC1101 Plus**, combining the **Bruce 1.17 Dual Boot** partition layout (`ota_0` / `ota_1`) from [Filip1x3/Momentum-Firmware-ESP32-Port](https://github.com/Filip1x3/Momentum-Firmware-ESP32-Port) with applications and features from [ElicoftZ/Momuntum_Flipper_For_T_Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed).
+Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.1`) for **LilyGo T-Embed CC1101 / CC1101 Plus**, combining the **Bruce 1.17 Dual Boot** partition layout (`ota_0` / `ota_1`) from [Filip1x3/Momentum-Firmware-ESP32-Port](https://github.com/Filip1x3/Momentum-Firmware-ESP32-Port) with applications and features from [ElicoftZ/Momuntum_Flipper_For_T_Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed).
 
 > **License:** Licensed under **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE) and [licenses/Momentum-Firmware-GPL-3.0.txt](licenses/Momentum-Firmware-GPL-3.0.txt).
 
@@ -29,7 +29,7 @@ idf.py -B build_dualboot `
   -D MOMENTUM_DUALBOOT=ON build
 ```
 
-Output firmware image: `build_dualboot/tembed_momentum_kmlx_v2.0.0.bin` (flash to `0x10000` on Dual Boot partition layout without overwriting Bruce at `0x600000`).
+Output firmware image: `build_dualboot/tembed_momentum_kmlx_v2.0.1.bin` (flash to `0x10000` on Dual Boot partition layout without overwriting Bruce at `0x600000`).
 
 ## Credits
 
