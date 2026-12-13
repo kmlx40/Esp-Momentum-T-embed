@@ -95,6 +95,7 @@ if _board == "lilygo_t_embed_cc1101":
         "macro_pad",
         "wardriving",
         "marauder",
+        "geometry_dash",
     ])
 if os.environ.get("MOMENTUM_DUALBOOT") == "ON" and _board == "lilygo_t_embed_cc1101":
     APPS.append("dualboot_settings")

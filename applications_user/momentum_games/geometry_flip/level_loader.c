@@ -5,21 +5,113 @@
 #include <string.h>
 #include <stdlib.h>
 
-// Исправленная функция load_level_from_file с правильной проверкой символа новой строки
+#define BUILTIN_DEMO_LEVEL_NAME "Demo Level.gflvl"
+
+static const char* const k_builtin_demo_lines[] = {
+    "1,5,0",   "1,6,0",   "2,8,0",   "b,10,0,15", "2,25,0",  "w,30,0,8",
+    "2,30,8",  "b,35,0,5", "6,37,0", "b,40,0,3",  "b,45,1,3", "b,50,0,2",
+    "8,51,1",  "b,55,2,2", "7,60,0", "b,65,0,3",  "3,66,1",   "2,70,0",
+    "6,75,0",  "b,80,0,3", "9,81,1", "b,85,2,2",  "7,90,0",   "b,95,0,5",
+    "2,100,0",
+};
+
+static void parse_level_line(GeometryDashApp* app, const char* raw_line, int* index, int* max_x) {
+    if(!raw_line || !index || !max_x || *index >= MAX_LEVEL_OBSTACLES) return;
+    if(raw_line[0] == '\0' || raw_line[0] == '#' || raw_line[0] == '\n' || raw_line[0] == '\r') {
+        return;
+    }
+
+    char line_buf[96];
+    strncpy(line_buf, raw_line, sizeof(line_buf) - 1);
+    line_buf[sizeof(line_buf) - 1] = '\0';
+
+    char command_char = line_buf[0];
+    char* commas[4] = {0};
+    int comma_count = 0;
+    char* temp = strchr(line_buf, ',');
+    while(temp && comma_count < 3) {
+        commas[comma_count++] = temp;
+        temp = strchr(temp + 1, ',');
+    }
+
+    if(comma_count < 2) return;
+
+    *commas[0] = '\0';
+    *commas[1] = '\0';
+
+    int x = safe_atoi(commas[0] + 1);
+    int y = safe_atoi(commas[1] + 1);
+    int length_or_height = 1;
+    if(comma_count >= 3) {
+        *commas[2] = '\0';
+        length_or_height = safe_atoi(commas[2] + 1);
+    }
+
+    if(length_or_height < 1) length_or_height = 1;
+    if(length_or_height > 100) length_or_height = 100;
+
+    if(command_char == 'b' || command_char == 'w') {
+        Obstacle* obs = &app->current_level.obstacles[*index];
+        obs->type = ObstacleTypeBlock;
+        obs->grid_x = x;
+        obs->grid_y = y;
+        obs->length = length_or_height;
+        (*index)++;
+        int last_x = x + length_or_height - 1;
+        if(last_x > *max_x) *max_x = last_x;
+    } else {
+        ObstacleType type = char_to_obstacle_type(command_char);
+        if(type != ObstacleTypeNone) {
+            Obstacle* obs = &app->current_level.obstacles[*index];
+            obs->type = type;
+            obs->grid_x = x;
+            obs->grid_y = y;
+            obs->length = 1;
+            (*index)++;
+            if(x > *max_x) *max_x = x;
+        }
+    }
+}
+
+static void finish_loaded_level(
+    GeometryDashApp* app,
+    const char* filename,
+    int index,
+    int max_x) {
+    app->current_level.length = index;
+    app->current_level.max_grid_x = max_x + 10;
+    if(filename) {
+        strncpy(app->current_level.name, filename, sizeof(app->current_level.name) - 1);
+        app->current_level.name[sizeof(app->current_level.name) - 1] = '\0';
+        char* dot = strrchr(app->current_level.name, '.');
+        if(dot) *dot = '\0';
+    }
+}
+
 bool load_level_from_file(GeometryDashApp* app, const char* filename) {
-    if (!app || !filename) { // Добавлена проверка на NULL
+    if(!app || !filename) {
         FURI_LOG_E(TAG, "Invalid arguments to load_level_from_file");
         return false;
     }
 
+    if(strcmp(filename, BUILTIN_DEMO_LEVEL_NAME) == 0) {
+        int index = 0;
+        int max_x = 0;
+        for(size_t i = 0; i < COUNT_OF(k_builtin_demo_lines); i++) {
+            parse_level_line(app, k_builtin_demo_lines[i], &index, &max_x);
+        }
+        finish_loaded_level(app, filename, index, max_x);
+        return true;
+    }
+
     Storage* storage = furi_record_open(RECORD_STORAGE);
-    if (!storage) { // Добавлена проверка на NULL
+    if(!storage) {
         FURI_LOG_E(TAG, "Failed to open storage record");
         return false;
     }
 
     Stream* stream = file_stream_alloc(storage);
-    if (!stream) { // Добавлена проверка на NULL
+    if(!stream) {
         FURI_LOG_E(TAG, "Failed to allocate file stream");
         furi_record_close(RECORD_STORAGE);
         return false;
@@ -27,9 +119,8 @@ bool load_level_from_file(GeometryDashApp* app, const char* filename) {
 
     FURI_LOG_I(TAG, "Loading level: %s", filename);
     char full_path[256];
-    // Используем sizeof(full_path) - 1 для snprintf для предотвращения переполнения
     int written = snprintf(full_path, sizeof(full_path), "%s/%s", GD_APP_DATA_PATH, filename);
-    if (written < 0 || written >= (int)sizeof(full_path)) {
+    if(written < 0 || written >= (int)sizeof(full_path)) {
         FURI_LOG_E(TAG, "Path too long for level file: %s", filename);
         file_stream_close(stream);
         stream_free(stream);
@@ -41,126 +132,34 @@ bool load_level_from_file(GeometryDashApp* app, const char* filename) {
 
     if(file_stream_open(stream, full_path, FSAM_READ, FSOM_OPEN_EXISTING)) {
         FuriString* line = furi_string_alloc();
-        if (!line) { // Добавлена проверка на NULL
-             FURI_LOG_E(TAG, "Failed to allocate FuriString");
-             file_stream_close(stream);
-             stream_free(stream);
-             furi_record_close(RECORD_STORAGE);
-             return false;
+        if(!line) {
+            FURI_LOG_E(TAG, "Failed to allocate FuriString");
+            file_stream_close(stream);
+            stream_free(stream);
+            furi_record_close(RECORD_STORAGE);
+            return false;
         }
 
         int index = 0;
-        int max_x = 0; // Инициализация max_x
+        int max_x = 0;
 
         while(stream_read_line(stream, line) && index < MAX_LEVEL_OBSTACLES) {
-            const char* line_str = furi_string_get_cstr(line);
-            if (!line_str) continue; // Добавлена проверка на NULL
-            size_t line_len = strlen(line_str);
-
-            // Исправлено: Правильная проверка на символы новой строки и комментарии
-            // Ошибка была здесь: пропущен символ ' перед \n
-            // Также добавлена проверка на \r для файлов Windows
-            if(line_len > 0 && line_str[0] != '#' && line_str[0] != '\n' && line_str[0] != '\r') {
-                char command_char = line_str[0];
-                char* commas[4] = {0};
-                int comma_count = 0;
-                char* temp = strchr(line_str, ',');
-                while(temp && comma_count < 3) {
-                    commas[comma_count++] = temp;
-                    temp = strchr(temp + 1, ',');
-                }
-
-                if (comma_count >= 2) {
-                    *commas[0] = '\0';
-                    *commas[1] = '\0';
-
-                    int x = safe_atoi(commas[0] + 1);
-                    int y = safe_atoi(commas[1] + 1);
-
-                    int length_or_height = 1;
-                    if (comma_count >= 3) {
-                        *commas[2] = '\0';
-                        length_or_height = safe_atoi(commas[2] + 1);
-                    }
-
-                    if (length_or_height < 1) length_or_height = 1;
-                    if (length_or_height > 100) length_or_height = 100;
-
-                    if (command_char == 'b') {
-                        if (index < MAX_LEVEL_OBSTACLES) {
-                            Obstacle* obs = &app->current_level.obstacles[index];
-                            obs->type = ObstacleTypeBlock;
-                            obs->grid_x = x;
-                            obs->grid_y = y;
-                            obs->length = length_or_height;
-                            index++;
-                            // Обновляем максимальную координату x для этой платформы
-                            int last_x = x + length_or_height - 1;
-                            if (last_x > max_x) max_x = last_x;
-                        }
-                    } else if (command_char == 'w') {
-                         // Предположим, 'w' тоже создает блок, но, возможно, с другим поведением в будущем
-                         // Пока обрабатываем как обычный блок
-                        if (index < MAX_LEVEL_OBSTACLES) {
-                            Obstacle* obs = &app->current_level.obstacles[index];
-                            obs->type = ObstacleTypeBlock;
-                            obs->grid_x = x;
-                            obs->grid_y = y;
-                            obs->length = length_or_height; // И для 'w' используем как длину
-                            index++;
-                            // Обновляем максимальную координату x
-                            int last_x = x + length_or_height - 1; // Используем length_or_height
-                            if (last_x > max_x) max_x = last_x;
-                        }
-                    } else {
-                        ObstacleType type = char_to_obstacle_type(command_char);
-                        if (type != ObstacleTypeNone) {
-                            if (index < MAX_LEVEL_OBSTACLES) {
-                                Obstacle* obs = &app->current_level.obstacles[index];
-                                obs->type = type;
-                                obs->grid_x = x;
-                                obs->grid_y = y;
-                                obs->length = 1; // Для не-блоков длина всегда 1
-                                index++;
-                                // Обновляем максимальную координату x
-                                if (x > max_x) max_x = x;
-                            }
-                        }
-                    }
-                }
-                // Если параметров меньше 2, строка игнорируется
-            }
-            // Пустые строки и комментарии игнорируются
+            parse_level_line(app, furi_string_get_cstr(line), &index, &max_x);
         }
 
-        // --- Исправление: Корректное завершение ---
-        // Устанавливаем длину уровня
-        app->current_level.length = index;
-        // Устанавливаем максимальную координату x + запас
-        app->current_level.max_grid_x = max_x + 10;
-        // Копируем имя файла в структуру уровня
-        if (filename) { // Дополнительная проверка
-            strncpy(app->current_level.name, filename, sizeof(app->current_level.name) - 1);
-            app->current_level.name[sizeof(app->current_level.name) - 1] = '\0'; // Обеспечиваем завершение строки
-            // Убираем расширение .gflvl из имени уровня
-            char* dot = strrchr(app->current_level.name, '.'); // Находим последнюю точку
-            if(dot) *dot = '\0'; // Если точка найдена, заменяем её на завершающий ноль
-        }
+        finish_loaded_level(app, filename, index, max_x);
 
-        furi_string_free(line); // Освобождаем строку
-        success = true; // Успешно загружено
+        furi_string_free(line);
+        success = true;
         FURI_LOG_I(TAG, "Loaded level: %s (%d obstacles, max_x=%d)", filename, index, max_x);
     } else {
         FURI_LOG_E(TAG, "Failed to open level file: %s", full_path);
-        // success остаётся false
     }
 
-    // Закрываем поток и освобождаем ресурсы в любом случае
     file_stream_close(stream);
     stream_free(stream);
     furi_record_close(RECORD_STORAGE);
 
-    // Возвращаем результат операции
     return success;
 }
 
@@ -176,60 +175,49 @@ void free_level_files(LevelFileArray_t* level_files) {
 }
 
 void scan_level_files(GeometryDashApp* app) {
-    if (!app) { // Добавлена проверка на NULL
+    if(!app) {
         FURI_LOG_E(TAG, "Invalid app pointer in scan_level_files");
         return;
     }
 
+    free_level_files(&app->level_files);
+    LevelFileArray_init(app->level_files);
+
     Storage* storage = furi_record_open(RECORD_STORAGE);
-    if (!storage) { // Добавлена проверка на NULL
-        FURI_LOG_E(TAG, "Failed to open storage record in scan_level_files");
-        return;
-    }
-
-    FS_Error mkdir_result = storage_common_mkdir(storage, GD_APP_DATA_PATH);
-    if(mkdir_result != FSE_OK && mkdir_result != FSE_EXIST) {
-        FURI_LOG_E(TAG, "Failed to create directory %s: %d", GD_APP_DATA_PATH, mkdir_result);
-        // Продолжаем, даже если не удалось создать директорию
-    }
-
-    File* dir = storage_file_alloc(storage);
-    if (!dir) { // Добавлена проверка на NULL
-        FURI_LOG_E(TAG, "Failed to allocate directory file handle");
-        furi_record_close(RECORD_STORAGE);
-        return;
-    }
-
-    if(storage_dir_open(dir, GD_APP_DATA_PATH)) {
-        FileInfo fileinfo;
-        char name[256]; // Буфер для имени файла
-        free_level_files(&app->level_files);
-        LevelFileArray_init(app->level_files); // Инициализируем массив заново
-
-        while(storage_dir_read(dir, &fileinfo, name, sizeof(name))) {
-            if(!(fileinfo.flags & FSF_DIRECTORY)) {
-                // Ищем точку в имени файла (для определения расширения)
-                const char *dot = strrchr(name, '.');
-                // Если точка найдена и расширение ".gflvl"
-                if(dot && strcmp(dot, ".gflvl") == 0) {
-                    char* name_copy = strdup(name);
-                    // Проверка на успешное выделение памяти
-                    if (name_copy) {
-                        LevelFileArray_push_back(app->level_files, name_copy);
-                    } else {
-                        FURI_LOG_E(TAG, "Failed to allocate memory for filename: %s", name);
+    if(storage) {
+        File* dir = storage_file_alloc(storage);
+        if(dir) {
+            if(storage_dir_open(dir, GD_APP_DATA_PATH)) {
+                FileInfo fileinfo;
+                char name[256];
+                while(storage_dir_read(dir, &fileinfo, name, sizeof(name))) {
+                    if(!(fileinfo.flags & FSF_DIRECTORY)) {
+                        const char* dot = strrchr(name, '.');
+                        if(dot && strcmp(dot, ".gflvl") == 0) {
+                            char* name_copy = strdup(name);
+                            if(name_copy) {
+                                LevelFileArray_push_back(app->level_files, name_copy);
+                            } else {
+                                FURI_LOG_E(TAG, "Failed to allocate memory for filename: %s", name);
+                            }
+                        }
                     }
                 }
+                storage_dir_close(dir);
             }
+            storage_file_free(dir);
         }
-        FURI_LOG_I(TAG, "Found %zu level files", LevelFileArray_size(app->level_files));
-    } else {
-        FURI_LOG_E(TAG, "Failed to open directory %s", GD_APP_DATA_PATH);
+        furi_record_close(RECORD_STORAGE);
     }
 
-    storage_dir_close(dir);
-    storage_file_free(dir);
-    furi_record_close(RECORD_STORAGE);
+    if(LevelFileArray_size(app->level_files) == 0) {
+        char* builtin_copy = strdup(BUILTIN_DEMO_LEVEL_NAME);
+        if(builtin_copy) {
+            LevelFileArray_push_back(app->level_files, builtin_copy);
+        }
+    }
+
+    FURI_LOG_I(TAG, "Found %zu level files", LevelFileArray_size(app->level_files));
 }
 
 void reset_game(GeometryDashApp* app) {

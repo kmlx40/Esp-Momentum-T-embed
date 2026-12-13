@@ -78,7 +78,6 @@ bool ble_spam_scene_main_on_event(void* context, SceneManagerEvent event) {
         case MainMenuIndexBleDetector: {
             Loader* loader = furi_record_open(RECORD_LOADER);
             loader_enqueue_launch(loader, "BLE Detector", NULL, LoaderDeferredLaunchFlagGui);
-            loader_enqueue_launch(loader, "Bluetooth", NULL, LoaderDeferredLaunchFlagGui);
             furi_record_close(RECORD_LOADER);
             scene_manager_stop(app->scene_manager);
             view_dispatcher_stop(app->view_dispatcher);

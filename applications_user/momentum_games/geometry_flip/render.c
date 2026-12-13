@@ -9,6 +9,13 @@
 #include <m-array.h>
 #include <math.h>
 
+#ifndef MIN
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#endif
+#ifndef MAX
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#endif
+
 void draw_cube(Canvas* canvas, float y) {
     if (!canvas) return;
     canvas_draw_box(canvas, CUBE_X_POS, (int)y, CUBE_SIZE, CUBE_SIZE);

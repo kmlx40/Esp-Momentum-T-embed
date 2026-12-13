@@ -82,7 +82,7 @@ int32_t geometry_dash_app(void* p) {
     bool running = true;
 
     while(running) {
-        FuriStatus event_status = furi_message_queue_get(event_queue, &event, 50);
+        FuriStatus event_status = furi_message_queue_get(event_queue, &event, 20);
         if(event_status == FuriStatusOk) {
             // Обрабатываем нажатие или удержание кнопки
             if(event.type == InputTypePress || event.type == InputTypeRepeat) {
@@ -179,6 +179,8 @@ int32_t geometry_dash_app(void* p) {
         if (dt_ms > 0 && dt_ms < 100) {
             process_game_logic(app, dt_ms); // Обрабатываем игровую логику
             app->last_tick = current_tick; // Обновляем время последнего обновления
+        } else if (dt_ms >= 100) {
+            app->last_tick = current_tick;
         }
         // Обновляем отображение на экране
         view_port_update(view_port);

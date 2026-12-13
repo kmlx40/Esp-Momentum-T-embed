@@ -12,7 +12,7 @@ Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.0
 - **Integrated Hubs:**
   - **WiFi** (`A_Wifi_14`): Includes **Marauder** directly inside the WiFi menu alongside Scanner, Connect, Handshake Capture, Deauth, Smart Deauth, Sniffer, SSID Spam, Evil Portal, Web-FS, and Mesh Clients.
   - **Bluetooth** (`A_Bluetooth_14`): Includes **BLE Detector** directly inside the Bluetooth menu alongside Spam, Walk, Auto Walk, Tracker, Airoha RACE, and Bluetooth On/Off.
-  - **Apps**: Includes **Clock**, **Macro Pad** (USB/BLE HID), **Power Profiler**, and the **SD Card Apps (`.fap` / `.js`)** browser.
+  - **Apps**: Includes **Clock**, **Macro Pad** (USB/BLE HID), **Power Profiler**, **Geometry Dash**, and the **SD Card Apps (`.fap` / `.js`)** browser.
   - **Settings**: Includes **Momentum** settings directly inside Settings (`Momentum → Interface → General → Desktop Anim` to switch between **Swirl** and **Flipper**, and **About** points to `github.com/kmlx40/Esp-Momentum-T-embed`).
 - **Stock Boot Splash & Embedded Desktop Swirl:** Preserves the original Momentum boot logo (`MNTN`) in your chosen LCD color, while the post-boot and Back-button desktop shows the embedded 17-frame **Swirl** animation (or built-in **Flipper** when selected in settings, even without SD `dolphin/` files).
 - **Wardriving + UART NMEA GPS:** Supports Wi-Fi, BLE (Bluedroid GAP), and Sub-GHz wardriving, FindMy tracker tagging/emulation, offline `apdb.bin` geolocation, and non-blocking external UART NMEA GPS (`GPIO43 TX / GPIO44 RX`, `9600 baud`).

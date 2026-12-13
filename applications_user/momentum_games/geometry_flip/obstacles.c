@@ -1,5 +1,6 @@
 #include "obstacles.h"
 #include "constants.h"
+#include <ctype.h>
 
 // Include the function definitions that were missing
 ObstacleType char_to_obstacle_type(char c) {

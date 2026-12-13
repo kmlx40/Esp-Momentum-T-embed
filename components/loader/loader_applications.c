@@ -68,6 +68,7 @@ enum {
     AppsMenuIndexClock = 2,
     AppsMenuIndexMacroPad = 3,
     AppsMenuIndexPowerProfiler = 4,
+    AppsMenuIndexGeometryDash = 5,
 };
 
 static void loader_applications_submenu_callback(void* context, uint32_t index) {
@@ -107,6 +108,12 @@ static LoaderApplicationsApp* loader_applications_app_alloc(void) {
         app->submenu,
         "Power Profiler",
         AppsMenuIndexPowerProfiler,
+        loader_applications_submenu_callback,
+        app);
+    submenu_add_item(
+        app->submenu,
+        "Geometry Dash",
+        AppsMenuIndexGeometryDash,
         loader_applications_submenu_callback,
         app);
 
@@ -229,6 +236,8 @@ static int32_t loader_applications_thread(void* p) {
             loader_applications_start_app(app, "Macro Pad", NULL);
         } else if(app->selected == AppsMenuIndexPowerProfiler) {
             loader_applications_start_app(app, "Power Profiler", NULL);
+        } else if(app->selected == AppsMenuIndexGeometryDash) {
+            loader_applications_start_app(app, "Geometry Dash", NULL);
         } else if(app->selected == AppsMenuIndexSdApps) {
             while(loader_applications_select_app(app)) {
                 if(furi_string_end_with(app->file_path, ".js")) {
