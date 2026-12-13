@@ -72,6 +72,24 @@ static DialogMessageButton compliance_screen(DialogsApp* dialogs, DialogMessage*
     return result;
 }
 
+static DialogMessageButton kmlx_info_screen(DialogsApp* dialogs, DialogMessage* message) {
+    DialogMessageButton result;
+
+    const char* screen_header = "Esp-Momentum-T-embed";
+    const char* screen_text =
+        "github.com/kmlx40/\n"
+        "Esp-Momentum-T-embed\n"
+        "v2.0.0 | T-Embed CC1101+";
+
+    dialog_message_set_header(message, screen_header, 0, 0, AlignLeft, AlignTop);
+    dialog_message_set_text(message, screen_text, 0, 14, AlignLeft, AlignTop);
+    result = dialog_message_show(dialogs, message);
+    dialog_message_set_header(message, NULL, 0, 0, AlignLeft, AlignTop);
+    dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
+
+    return result;
+}
+
 static DialogMessageButton unleashed_info_screen(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
 
@@ -108,8 +126,7 @@ static DialogMessageButton unleashed_info_screen3(DialogsApp* dialogs, DialogMes
     DialogMessageButton result;
 
     const char* screen_text = "Community apps included in\nall builds except `c` build\n"
-                              "For updates and more visit:\n"
-                              "github.com/DarkFlippers";
+                              "Unleashed by DarkFlippers";
 
     dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
     result = dialog_message_show(dialogs, message);
@@ -190,6 +207,7 @@ static DialogMessageButton fw_version_screen(DialogsApp* dialogs, DialogMessage*
 }
 
 const AboutDialogScreen about_screens[] = {
+    kmlx_info_screen,
     unleashed_info_screen,
     unleashed_info_screen2,
     unleashed_info_screen3,

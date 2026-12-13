@@ -1,7 +1,7 @@
 App(
     appid="momentum_app",
     name="Momentum",
-    apptype=FlipperAppType.MENUEXTERNAL,
+    apptype=FlipperAppType.EXTSETTINGS,
     entry_point="momentum_app",
     stack_size=2 * 1024,
     sources=["**/*.c", "!mock_imports/*.c"],

@@ -258,6 +258,8 @@ extern const Icon I_CC_DarkMode_16x16;
 extern const Icon I_CC_LefthandedMode_16x16;
 extern const Icon I_CC_Lock_16x16;
 extern const Icon I_CC_DualBoot_16x16;
+extern const Icon A_DualBoot_14;
+extern const Icon A_Bluetooth_14;
 extern const Icon I_BleDetector_14;
 extern const Icon A_Wardriving_14;
 extern const Icon A_MacroPad_14;

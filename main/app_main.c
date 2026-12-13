@@ -9,6 +9,7 @@
 #include <momentum/settings_i.h>
 #include <momentum/namespoof.h>
 #include <momentum/asset_packs.h>
+#include <notification/notification.h>
 #include <fw_ota/fw_dualboot.h>
 
 #include <esp_log.h>
@@ -203,6 +204,7 @@ void app_main(void) {
            strcmp(FLIPPER_SERVICES[i].appid, "desktop") == 0) {
             namespoof_init();
             momentum_settings_load();
+            notification_wait_settings_loaded(1500);
             BOOT_DIAG("settings loaded");
             if(momentum_settings.dark_mode) {
                 uint16_t foreground = furi_hal_display_get_fg_color();
@@ -254,6 +256,7 @@ void app_main(void) {
     if(!momentum_initialized) {
         namespoof_init();
         momentum_settings_load();
+        notification_wait_settings_loaded(1500);
         if(momentum_settings.dark_mode) {
             uint16_t foreground = furi_hal_display_get_fg_color();
             furi_hal_display_set_fg_color(furi_hal_display_get_bg_color());

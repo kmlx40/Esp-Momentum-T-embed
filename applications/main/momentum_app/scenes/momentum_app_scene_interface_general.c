@@ -36,7 +36,7 @@ static void momentum_app_scene_interface_general_popup_overlay_changed(VariableI
 
 static const char* const boot_screen_names[BootScreenStyleCount] = {
     "Swirl",
-    "Random Flipper",
+    "Flipper",
 };
 
 static void momentum_app_scene_interface_general_boot_screen_changed(VariableItem* item) {
@@ -84,7 +84,7 @@ void momentum_app_scene_interface_general_on_enter(void* context) {
 
     item = variable_item_list_add(
         var_item_list,
-        "Boot Screen",
+        "Desktop Anim",
         BootScreenStyleCount,
         momentum_app_scene_interface_general_boot_screen_changed,
         app);

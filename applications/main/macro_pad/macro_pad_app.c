@@ -28,7 +28,7 @@
 #define MACRO_PAD_KEY_DELAY_MS         (6U)
 #define MACRO_PAD_FEEDBACK_MS          (350U)
 #define MACRO_PAD_DOUBLE_PRESS_MS      (325U)
-#define MACRO_PAD_AUTO_USB_SETTLE_MS   (1500U)
+#define MACRO_PAD_AUTO_USB_SETTLE_MS   (4500U)
 #define MACRO_PAD_DIM_TIMEOUT_MS       (5UL * 60UL * 1000UL)
 #define MACRO_PAD_SLEEP_TIMEOUT_MS     (10UL * 60UL * 1000UL)
 #define MACRO_PAD_USB_PRESENT_VOLTS    (4.0f)
@@ -396,7 +396,8 @@ static void macro_pad_connection_callback(bool connected, void* context) {
 }
 
 static bool macro_pad_usb_present(void) {
-    return furi_hal_power_get_usb_voltage() >= MACRO_PAD_USB_PRESENT_VOLTS;
+    return furi_hal_power_is_charging() ||
+           furi_hal_power_get_usb_voltage() >= MACRO_PAD_USB_PRESENT_VOLTS;
 }
 
 static bool macro_pad_transport_start_backend(

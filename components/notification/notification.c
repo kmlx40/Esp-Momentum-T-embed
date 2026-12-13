@@ -38,6 +38,14 @@ typedef struct {
 } NotificationAppMessage;
 
 static bool lcd_backlight_is_on = false;
+static volatile bool s_notification_settings_loaded = false;
+
+void notification_wait_settings_loaded(uint32_t timeout_ms) {
+    const uint32_t deadline = furi_get_tick() + furi_ms_to_ticks(timeout_ms);
+    while(!s_notification_settings_loaded && (int32_t)(deadline - furi_get_tick()) > 0) {
+        furi_delay_ms(10);
+    }
+}
 
 static uint8_t notification_clamp_u8(float value) {
     if(value <= 0.0f) return 0;
@@ -828,11 +836,6 @@ int32_t notification_srv(void* p) {
     furi_record_create(RECORD_NOTIFICATION, app);
 
     Storage* storage = furi_record_open(RECORD_STORAGE);
-    for(int i = 0; i < 50 && storage_sd_status(storage) != FSE_OK; i++) {
-        furi_delay_ms(100);
-    }
-    furi_record_close(RECORD_STORAGE);
-
     if(notification_load_settings(app)) {
         notification_apply_led_color(app);
         notification_apply_ui_color(app);
@@ -843,6 +846,11 @@ int32_t notification_srv(void* p) {
             night_shift_timer_stop(app);
         }
     }
+    s_notification_settings_loaded = true;
+    for(int i = 0; i < 50 && storage_sd_status(storage) != FSE_OK; i++) {
+        furi_delay_ms(100);
+    }
+    furi_record_close(RECORD_STORAGE);
 
     NotificationAppMessage message;
     while(true) {

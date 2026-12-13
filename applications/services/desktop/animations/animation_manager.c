@@ -401,13 +401,9 @@ static StorageAnimation*
         return animation_storage_find_animation(HARDCODED_ANIMATION_NAME);
     }
 
-    static bool s_boot_desktop_shown = false;
-    if(!s_boot_desktop_shown) {
-        s_boot_desktop_shown = true;
-        if(momentum_settings.boot_screen == BootScreenSwirl) {
-            StorageAnimation* swirl = animation_storage_find_animation("Swirl_128x64");
-            if(swirl) return swirl;
-        }
+    if(momentum_settings.boot_screen == BootScreenSwirl) {
+        StorageAnimation* swirl = animation_storage_find_animation("Swirl_128x64");
+        if(swirl) return swirl;
     }
 
     StorageAnimationList_t animation_list;

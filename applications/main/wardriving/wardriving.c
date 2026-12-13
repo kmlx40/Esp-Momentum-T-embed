@@ -25,9 +25,16 @@
 #include <lib/subghz/devices/cc1101_configs.h>
 
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <driver/uart.h>
+
+#define WARD_GPS_UART_NUM UART_NUM_1
+#define WARD_GPS_TX_PIN   43
+#define WARD_GPS_RX_PIN   44
+#define WARD_GPS_BAUD     9600
 
 #define TAG "Wardriving"
 
@@ -94,6 +101,9 @@ typedef struct {
     bool have_location;
     float latitude;
     float longitude;
+    bool gps_has_fix;
+    uint8_t gps_sats;
+    float gps_distance_m;
     char status[32];
     WardriveEntry rows[WARD_VISIBLE_ENTRIES];
     uint8_t row_count;
@@ -129,6 +139,12 @@ struct WardrivingApp {
     bool have_location;
     float last_lat;
     float last_lon;
+    bool gps_uart_ready;
+    bool gps_has_fix;
+    uint8_t gps_sats;
+    float gps_distance_m;
+    char gps_nmea_buf[128];
+    uint8_t gps_nmea_len;
     bool follow_latest;
     bool scan_view_active;
     bool settings_view_active;
@@ -607,10 +623,135 @@ static void wardrive_location_log(WardrivingApp* app, float lat, float lon, uint
     }
 }
 
+static double wardrive_nmea_to_deg(const char* val, char dir) {
+    if(!val || !*val) return 0.0;
+    const double raw = strtod(val, NULL);
+    const int deg = (int)(raw / 100.0);
+    const double min = raw - (double)deg * 100.0;
+    double res = (double)deg + (min / 60.0);
+    if(dir == 'S' || dir == 'W') res = -res;
+    return res;
+}
+
+static float wardrive_haversine_m(float lat1, float lon1, float lat2, float lon2) {
+    const double rad = 3.14159265358979323846 / 180.0;
+    const double dlat = ((double)lat2 - (double)lat1) * rad;
+    const double dlon = ((double)lon2 - (double)lon1) * rad;
+    const double a = sin(dlat * 0.5) * sin(dlat * 0.5) +
+                     cos((double)lat1 * rad) * cos((double)lat2 * rad) *
+                     sin(dlon * 0.5) * sin(dlon * 0.5);
+    return (float)(6371000.0 * 2.0 * atan2(sqrt(a), sqrt(1.0 - a)));
+}
+
+static void wardrive_gps_parse_sentence(WardrivingApp* app, char* line) {
+    if(strncmp(line, "$GPGGA", 6) != 0 && strncmp(line, "$GNGGA", 6) != 0 &&
+       strncmp(line, "$GPRMC", 6) != 0 && strncmp(line, "$GNRMC", 6) != 0) {
+        return;
+    }
+    const bool is_gga = (line[3] == 'G' && line[4] == 'G' && line[5] == 'A');
+    char* star = strchr(line, '*');
+    if(star) *star = '\0';
+
+    const char* fields[16] = {0};
+    size_t nf = 0;
+    char* p = line;
+    while(p && nf < COUNT_OF(fields)) {
+        fields[nf++] = p;
+        char* comma = strchr(p, ',');
+        if(!comma) break;
+        *comma = '\0';
+        p = comma + 1;
+    }
+
+    if(is_gga && nf >= 8) {
+        const int fix = atoi(fields[6]);
+        const uint8_t sats = (uint8_t)atoi(fields[7]);
+        app->gps_sats = sats;
+        if(fix > 0 && fields[2][0] && fields[4][0]) {
+            const float lat = (float)wardrive_nmea_to_deg(fields[2], fields[3][0]);
+            const float lon = (float)wardrive_nmea_to_deg(fields[4], fields[5][0]);
+            if(app->gps_has_fix) {
+                const float step = wardrive_haversine_m(app->last_lat, app->last_lon, lat, lon);
+                if(step >= 2.0f && step < 1000.0f) app->gps_distance_m += step;
+            }
+            app->gps_has_fix = true;
+            app->have_location = true;
+            app->last_lat = lat;
+            app->last_lon = lon;
+        }
+    } else if(!is_gga && nf >= 7) {
+        if(fields[2][0] == 'A' && fields[3][0] && fields[5][0]) {
+            const float lat = (float)wardrive_nmea_to_deg(fields[3], fields[4][0]);
+            const float lon = (float)wardrive_nmea_to_deg(fields[5], fields[6][0]);
+            if(app->gps_has_fix) {
+                const float step = wardrive_haversine_m(app->last_lat, app->last_lon, lat, lon);
+                if(step >= 2.0f && step < 1000.0f) app->gps_distance_m += step;
+            }
+            app->gps_has_fix = true;
+            app->have_location = true;
+            app->last_lat = lat;
+            app->last_lon = lon;
+        }
+    }
+}
+
+static void wardrive_gps_init(WardrivingApp* app) {
+    if(!app || app->gps_uart_ready) return;
+    const uart_config_t cfg = {
+        .baud_rate = WARD_GPS_BAUD,
+        .data_bits = UART_DATA_8_BITS,
+        .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+    };
+    if(uart_driver_install(WARD_GPS_UART_NUM, 512, 0, 0, NULL, 0) != ESP_OK) return;
+    uart_param_config(WARD_GPS_UART_NUM, &cfg);
+    uart_set_pin(WARD_GPS_UART_NUM, WARD_GPS_TX_PIN, WARD_GPS_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    app->gps_uart_ready = true;
+    app->gps_has_fix = false;
+    app->gps_sats = 0;
+    app->gps_distance_m = 0.0f;
+    app->gps_nmea_len = 0;
+}
+
+static void wardrive_gps_deinit(WardrivingApp* app) {
+    if(!app || !app->gps_uart_ready) return;
+    uart_driver_delete(WARD_GPS_UART_NUM);
+    app->gps_uart_ready = false;
+    app->gps_has_fix = false;
+    app->gps_sats = 0;
+    app->gps_nmea_len = 0;
+}
+
+static void wardrive_gps_poll(WardrivingApp* app) {
+    if(!app || !app->gps_uart_ready) return;
+    uint8_t buf[64];
+    int rd = uart_read_bytes(WARD_GPS_UART_NUM, buf, sizeof(buf), 0);
+    while(rd > 0) {
+        for(int i = 0; i < rd; ++i) {
+            const char c = (char)buf[i];
+            if(c == '$') {
+                app->gps_nmea_len = 0;
+            }
+            if(c == '\r' || c == '\n') {
+                if(app->gps_nmea_len > 6) {
+                    app->gps_nmea_buf[app->gps_nmea_len] = '\0';
+                    wardrive_gps_parse_sentence(app, app->gps_nmea_buf);
+                }
+                app->gps_nmea_len = 0;
+            } else if(app->gps_nmea_len < sizeof(app->gps_nmea_buf) - 1) {
+                app->gps_nmea_buf[app->gps_nmea_len++] = c;
+            }
+        }
+        rd = uart_read_bytes(WARD_GPS_UART_NUM, buf, sizeof(buf), 0);
+    }
+}
+
 static void wardrive_wifi_locate(
     WardrivingApp* app,
     const wifi_ap_record_t* records,
     uint16_t count) {
+    if(app->gps_has_fix) return;
     float lats[64];
     float lons[64];
     int8_t rssi[64];
@@ -663,7 +804,7 @@ static bool wardrive_log_open(WardrivingApp* app) {
     }
 
     static const char header[] =
-        "timestamp,mode,name,id,rssi,best_rssi,channel,details,vendor\n";
+        "timestamp,mode,name,id,rssi,best_rssi,channel,details,vendor,latitude,longitude,sats\n";
     if(!wardrive_file_write(app->log_file, header, sizeof(header) - 1) ||
        !storage_file_sync(app->log_file)) {
         storage_file_close(app->log_file);
@@ -701,12 +842,18 @@ static bool wardrive_log_entry(WardrivingApp* app, const WardriveEntry* entry) {
         entry->rssi,
         entry->best_rssi,
         entry->channel);
+    char gps_col[48];
+    const int gps_len = app->have_location ?
+        snprintf(gps_col, sizeof(gps_col), ",%.6f,%.6f,%u\n", (double)app->last_lat, (double)app->last_lon, app->gps_sats) :
+        snprintf(gps_col, sizeof(gps_col), ",,0\n");
+
     if(suffix_len <= 0 || (size_t)suffix_len >= sizeof(suffix) ||
+       gps_len <= 0 || (size_t)gps_len >= sizeof(gps_col) ||
        !wardrive_file_write(app->log_file, suffix, (size_t)suffix_len) ||
        !wardrive_csv_field(app->log_file, entry->details) ||
        !wardrive_file_write(app->log_file, ",", 1) ||
        !wardrive_csv_field(app->log_file, entry->vendor) ||
-       !wardrive_file_write(app->log_file, "\n", 1)) {
+       !wardrive_file_write(app->log_file, gps_col, (size_t)gps_len)) {
         return false;
     }
 
@@ -1215,6 +1362,7 @@ static void wardrive_session_stop(WardrivingApp* app) {
         furi_thread_free(app->worker);
         app->worker = NULL;
     }
+    wardrive_gps_deinit(app);
     wardrive_log_close(app);
     wardrive_findmy_close(app);
     wardrive_location_close(app);
@@ -1259,6 +1407,7 @@ static bool wardrive_session_start(WardrivingApp* app, WardriveMode mode) {
     app->have_location = false;
     app->last_lat = 0;
     app->last_lon = 0;
+    wardrive_gps_init(app);
     if(mode == WardriveModeWifi && !wardrive_apdb_open(app)) {
         wardrive_set_status(app, "AP DB missing - no location");
     }
@@ -1274,7 +1423,8 @@ static bool wardrive_session_start(WardrivingApp* app, WardriveMode mode) {
     app->worker = furi_thread_alloc_ex("WardriveScan", WARD_WORKER_STACK, wardrive_worker, app);
     if(!app->worker) {
         wardrive_set_status(app, "Worker allocation failed");
-        wardrive_log_close(app);
+        wardrive_gps_deinit(app);
+    wardrive_log_close(app);
         heap_caps_free(app->entries);
         app->entries = NULL;
         return false;
@@ -1351,12 +1501,22 @@ static void wardrive_scan_draw(Canvas* canvas, void* context) {
 
     canvas_set_font(canvas, FontSecondary);
     if(model->have_location) {
-        snprintf(
-            line,
-            sizeof(line),
-            "%.5f,%.5f",
-            (double)model->latitude,
-            (double)model->longitude);
+        if(model->gps_has_fix) {
+            snprintf(
+                line,
+                sizeof(line),
+                "GPS:%u %.3f,%.3f",
+                model->gps_sats,
+                (double)model->latitude,
+                (double)model->longitude);
+        } else {
+            snprintf(
+                line,
+                sizeof(line),
+                "%.5f,%.5f",
+                (double)model->latitude,
+                (double)model->longitude);
+        }
         canvas_draw_str_aligned(canvas, 127, 63, AlignRight, AlignBottom, line);
     } else {
         canvas_draw_str_aligned(
@@ -1366,7 +1526,7 @@ static void wardrive_scan_draw(Canvas* canvas, void* context) {
             AlignRight,
             AlignBottom,
             !model->running || strstr(model->status, "failed") ? model->status :
-                                                                 "Up/Down  Back=Stop");
+                                                                 "No GPS | Back=Stop");
     }
 }
 
@@ -1399,6 +1559,9 @@ static void wardrive_refresh_view(WardrivingApp* app) {
         model->have_location = app->have_location;
         model->latitude = app->last_lat;
         model->longitude = app->last_lon;
+        model->gps_has_fix = app->gps_has_fix;
+        model->gps_sats = app->gps_sats;
+        model->gps_distance_m = app->gps_distance_m;
         strlcpy(model->status, app->status, sizeof(model->status));
         model->row_count = 0;
 
@@ -1528,7 +1691,11 @@ static bool wardrive_back_event(void* context) {
 
 static void wardrive_tick_event(void* context) {
     WardrivingApp* app = context;
-    if(app && app->scan_view_active) wardrive_refresh_view(app);
+    if(!app) return;
+    if(app->scan_view_active) {
+        wardrive_gps_poll(app);
+        wardrive_refresh_view(app);
+    }
 }
 
 static WardrivingApp* wardrive_app_alloc(void) {

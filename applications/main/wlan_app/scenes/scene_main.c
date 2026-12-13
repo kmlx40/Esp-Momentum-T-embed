@@ -1,5 +1,6 @@
 #include "../wlan_app.h"
 #include <desktop/desktop.h>
+#include <loader/loader.h>
 #include <wifi.h>
 
 enum MainIndex {
@@ -17,6 +18,7 @@ enum MainIndex {
     MainIndexChannelEvilPortal = 15,
     MainIndexWebFs = 17,
     MainIndexMeshClients = 18,
+    MainIndexMarauder = 19,
 };
 
 static void wlan_app_scene_main_submenu_cb(void* context, uint32_t index) {
@@ -91,6 +93,9 @@ void wlan_app_scene_main_on_enter(void* context) {
         wlan_app_scene_main_submenu_cb, app);
     submenu_add_item(
         app->submenu, "Mesh Clients", MainIndexMeshClients,
+        wlan_app_scene_main_submenu_cb, app);
+    submenu_add_item(
+        app->submenu, "Marauder", MainIndexMarauder,
         wlan_app_scene_main_submenu_cb, app);
 
     view_dispatcher_switch_to_view(app->view_dispatcher, WlanAppViewSubmenu);
@@ -186,6 +191,15 @@ bool wlan_app_scene_main_on_event(void* context, SceneManagerEvent event) {
             break;
         case MainIndexMeshClients: {
             app->open_mesh_clients_after_exit = true;
+            view_dispatcher_stop(app->view_dispatcher);
+            consumed = true;
+            break;
+        }
+        case MainIndexMarauder: {
+            Loader* loader = furi_record_open(RECORD_LOADER);
+            loader_enqueue_launch(loader, "Marauder", NULL, LoaderDeferredLaunchFlagGui);
+            furi_record_close(RECORD_LOADER);
+            scene_manager_stop(app->scene_manager);
             view_dispatcher_stop(app->view_dispatcher);
             consumed = true;
             break;

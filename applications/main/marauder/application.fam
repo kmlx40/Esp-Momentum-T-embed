@@ -1,7 +1,7 @@
 App(
     appid="marauder",
     name="Marauder",
-    apptype=FlipperAppType.MENUEXTERNAL,
+    apptype=FlipperAppType.SYSTEM,
     entry_point="marauder_app",
     requires=["gui"],
     stack_size=2 * 1024,

@@ -397,7 +397,6 @@ static bool loader_menu_build_from_momentum_file(LoaderMenuApp* app) {
                  version <= 1;
 
     if(valid) {
-        loader_menu_entries_add(app, LoaderMenuEntryKindApplications, 0);
         size_t fap_slot = 0;
         while(stream_read_line(stream, line)) {
             furi_string_trim(line);
@@ -410,6 +409,12 @@ static bool loader_menu_build_from_momentum_file(LoaderMenuApp* app) {
                 } else if(furi_string_equal(line, "Xtreme")) {
                     furi_string_set(line, "Momentum");
                 }
+            }
+            if(furi_string_equal(line, "Dual Boot") ||
+               furi_string_equal(line, "dualboot_settings") ||
+               furi_string_equal(line, "Momentum") ||
+               furi_string_equal(line, "momentum_app")) {
+                continue;
             }
             loader_menu_add_momentum_entry(app, line, &fap_slot);
         }
@@ -428,17 +433,14 @@ static bool loader_menu_build_from_momentum_file(LoaderMenuApp* app) {
             if(!already_added) loader_menu_entries_add(app, LoaderMenuEntryKindInternal, (uint32_t)i);
         }
 
-        if(FLIPPER_EXTERNAL_APPS_COUNT > 0) {
-            const size_t last = FLIPPER_EXTERNAL_APPS_COUNT - 1;
-            bool already_added = false;
-            for(size_t i = 0; i < app->entries_count; ++i) {
-                already_added |= app->entries[i].kind == LoaderMenuEntryKindExternal &&
-                                 app->entries[i].index == last;
-            }
-            if(!already_added) {
-                loader_menu_entries_add(app, LoaderMenuEntryKindExternal, (uint32_t)last);
+        for(size_t i = 0; i < FLIPPER_APPS_COUNT; ++i) {
+            if(FLIPPER_APPS[i].appid &&
+               strcmp(FLIPPER_APPS[i].appid, "dualboot_settings") == 0 &&
+               !menu_custom_is_hidden(&app->custom, FLIPPER_APPS[i].appid)) {
+                loader_menu_entries_add(app, LoaderMenuEntryKindInternal, (uint32_t)i);
             }
         }
+        loader_menu_entries_add(app, LoaderMenuEntryKindApplications, 0);
         if((FLIPPER_EXTSETTINGS_APPS_COUNT > 0) || (FLIPPER_SETTINGS_APPS_COUNT > 0)) {
             loader_menu_entries_add(app, LoaderMenuEntryKindSettings, 0);
         }
@@ -456,12 +458,10 @@ static void loader_menu_build_menu(LoaderMenuApp* app) {
 
     if(loader_menu_build_from_momentum_file(app)) goto populate_menu;
 
-    if(!menu_custom_is_hidden(&app->custom, LOADER_APPLICATIONS_NAME)) {
-        loader_menu_entries_add(app, LoaderMenuEntryKindApplications, 0);
-    }
-
     for(size_t i = 0; i < FLIPPER_APPS_COUNT; ++i) {
-        if(FLIPPER_APPS[i].appid && menu_custom_is_hidden(&app->custom, FLIPPER_APPS[i].appid)) {
+        if(!FLIPPER_APPS[i].appid ||
+           strcmp(FLIPPER_APPS[i].appid, "dualboot_settings") == 0 ||
+           menu_custom_is_hidden(&app->custom, FLIPPER_APPS[i].appid)) {
             continue;
         }
         loader_menu_entries_add(app, LoaderMenuEntryKindInternal, (uint32_t)i);
@@ -487,6 +487,18 @@ static void loader_menu_build_menu(LoaderMenuApp* app) {
         const char* path = furi_string_get_cstr(app->custom.added_fap[i]);
         loader_menu_fap_slot_load(app, i, path);
         loader_menu_entries_add(app, LoaderMenuEntryKindFap, (uint32_t)i);
+    }
+
+    for(size_t i = 0; i < FLIPPER_APPS_COUNT; ++i) {
+        if(FLIPPER_APPS[i].appid &&
+           strcmp(FLIPPER_APPS[i].appid, "dualboot_settings") == 0 &&
+           !menu_custom_is_hidden(&app->custom, FLIPPER_APPS[i].appid)) {
+            loader_menu_entries_add(app, LoaderMenuEntryKindInternal, (uint32_t)i);
+        }
+    }
+
+    if(!menu_custom_is_hidden(&app->custom, LOADER_APPLICATIONS_NAME)) {
+        loader_menu_entries_add(app, LoaderMenuEntryKindApplications, 0);
     }
 
     if((FLIPPER_EXTSETTINGS_APPS_COUNT > 0) || (FLIPPER_SETTINGS_APPS_COUNT > 0)) {
@@ -606,11 +618,9 @@ static void loader_menu_build_misc(LoaderMenuApp* app) {
 
 static void loader_menu_build_submenu(LoaderMenuApp* app) {
     static const char* const order[] = {
+        "Momentum",
         "Bluetooth", "LCD and Notifications", "Storage", "Power", "Desktop",
         "Passport", "System", "Clock & Alarm",
-#ifdef MOMENTUM_DUALBOOT
-        "Dual Boot",
-#endif
         "About",
     };
     submenu_reset(app->settings_menu);

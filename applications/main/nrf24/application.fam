@@ -5,6 +5,6 @@ App(
     entry_point="nrf24_app",
     stack_size=4 * 1024,
     icon="A_Sub1ghz_14",
-    order=66,
+    order=45,
     fap_libs=["assets"],
 )

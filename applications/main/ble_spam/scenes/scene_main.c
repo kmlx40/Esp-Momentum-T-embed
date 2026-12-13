@@ -1,5 +1,6 @@
 #include "../ble_spam_app.h"
 #include <btshim.h>
+#include <loader/loader.h>
 #include <wifi.h>
 
 enum MainMenuIndex {
@@ -7,6 +8,7 @@ enum MainMenuIndex {
     MainMenuIndexBleWalk,
     MainMenuIndexBleAutoWalk,
     MainMenuIndexBleTracker,
+    MainMenuIndexBleDetector,
     MainMenuIndexBleRaceDetector,
     MainMenuIndexBluetoothToggle,
 };
@@ -33,6 +35,8 @@ void ble_spam_scene_main_on_enter(void* context) {
         app->submenu, "Auto Walk", MainMenuIndexBleAutoWalk, main_menu_callback, app);
     submenu_add_item(
         app->submenu, "Tracker", MainMenuIndexBleTracker, main_menu_callback, app);
+    submenu_add_item(
+        app->submenu, "BLE Detector", MainMenuIndexBleDetector, main_menu_callback, app);
     submenu_add_item(
         app->submenu,
         "Airoha RACE",
@@ -71,6 +75,16 @@ bool ble_spam_scene_main_on_event(void* context, SceneManagerEvent event) {
             scene_manager_next_scene(app->scene_manager, BleSpamSceneTrackerScan);
             consumed = true;
             break;
+        case MainMenuIndexBleDetector: {
+            Loader* loader = furi_record_open(RECORD_LOADER);
+            loader_enqueue_launch(loader, "BLE Detector", NULL, LoaderDeferredLaunchFlagGui);
+            loader_enqueue_launch(loader, "Bluetooth", NULL, LoaderDeferredLaunchFlagGui);
+            furi_record_close(RECORD_LOADER);
+            scene_manager_stop(app->scene_manager);
+            view_dispatcher_stop(app->view_dispatcher);
+            consumed = true;
+            break;
+        }
         case MainMenuIndexBleRaceDetector:
             scene_manager_next_scene(app->scene_manager, BleSpamSceneRaceDetector);
             consumed = true;

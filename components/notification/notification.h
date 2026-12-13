@@ -108,6 +108,11 @@ void notification_internal_message_block(
     NotificationApp* app,
     const NotificationSequence* sequence);
 
+/**
+ * @brief Wait briefly until startup notification/LCD color settings finish loading.
+ */
+void notification_wait_settings_loaded(uint32_t timeout_ms);
+
 #ifdef __cplusplus
 }
 #endif

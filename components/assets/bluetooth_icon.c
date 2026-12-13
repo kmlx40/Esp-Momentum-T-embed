@@ -1,0 +1,20 @@
+#include "assets_icons.h"
+#include <gui/icon_i.h>
+
+/* Trimmed Bluetooth rune (side reticle corners removed) on a 14x14 grid. */
+static const uint8_t _A_Bluetooth_14_0[] = {
+    0x00, 0x00, 0x00, 0x40, 0x00, 0xc0, 0x00, 0x40,
+    0x01, 0x48, 0x02, 0x50, 0x01, 0xe0, 0x00, 0xe0,
+    0x00, 0x50, 0x01, 0x48, 0x02, 0x40, 0x01, 0xc0,
+    0x00, 0x40, 0x00, 0x00, 0x00,
+};
+
+static const uint8_t* const _A_Bluetooth_14[] = {_A_Bluetooth_14_0};
+
+const Icon A_Bluetooth_14 = {
+    .width = 14,
+    .height = 14,
+    .frame_count = 1,
+    .frame_rate = 0,
+    .frames = _A_Bluetooth_14,
+};

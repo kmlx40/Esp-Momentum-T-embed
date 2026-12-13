@@ -29,22 +29,25 @@ static void about_draw(Canvas* canvas, void* context) {
         char model_text[32];
         snprintf(model_text, sizeof(model_text), "Model: %s", furi_hal_version_get_model_code());
         canvas_draw_str(canvas, 0, 19, model_text);
-        canvas_draw_str(canvas, 0, 29, "Flipper Zero Esp32");
-        canvas_draw_str(canvas, 0, 39, "Momentum Port");
-        canvas_draw_str(canvas, 0, 49, "Github: github.com/Filip1x3");
+        canvas_draw_str(canvas, 0, 29, "Esp-Momentum-T-embed");
+        canvas_draw_str(canvas, 0, 39, "v2.0.0 | T-Embed CC1101+");
+        canvas_set_custom_u8g2_font(canvas, u8g2_font_4x6_tr);
+        canvas_draw_str(canvas, 0, 48, "github.com/kmlx40/");
+        canvas_draw_str(canvas, 0, 55, "Esp-Momentum-T-embed");
+        canvas_set_font(canvas, FontSecondary);
         if(model->about_battery) elements_button_left(canvas, "Prev.");
         elements_button_right(canvas, "Next");
     } else {
         canvas_draw_str(canvas, 0, 8, "Forked from:");
         /* Original URL: https://github.com/Sor3nt/Flipper-Zero-ESP32-Port */
         canvas_set_custom_u8g2_font(canvas, u8g2_font_4x6_tr);
-        canvas_draw_str(canvas, 0, 17, "https://github.com/Sor3nt/");
+        canvas_draw_str(canvas, 0, 17, "Sor3nt");
         canvas_draw_str(canvas, 0, 24, "Flipper-Zero-ESP32-Port");
         canvas_set_font(canvas, FontSecondary);
         canvas_draw_str(canvas, 0, 32, "Assets and other code:");
         /* Original URL: https://github.com/Next-Flip/Momentum-Firmware */
         canvas_set_custom_u8g2_font(canvas, u8g2_font_4x6_tr);
-        canvas_draw_str(canvas, 0, 41, "https://github.com/Next-Flip/");
+        canvas_draw_str(canvas, 0, 41, "Next-Flip");
         canvas_draw_str(canvas, 0, 48, "Momentum-Firmware");
         canvas_set_font(canvas, FontSecondary);
         elements_button_left(canvas, "Prev.");

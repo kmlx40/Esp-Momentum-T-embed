@@ -5,6 +5,6 @@ App(
     entry_point="dualboot_settings_app",
     requires=["gui", "dialogs", "storage"],
     stack_size=4 * 1024,
-    icon="A_Plugins_14",
+    icon="A_DualBoot_14",
     order=95,
 )

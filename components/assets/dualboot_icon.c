@@ -1,0 +1,19 @@
+#include "assets_icons.h"
+#include <gui/icon_i.h>
+
+/* Two overlapping OS cards with opposing switch arrows on a 14x14 grid. */
+static const uint8_t _A_DualBoot_14_0[] = {
+    0x00, 0x00, 0x00, 0x3e, 0x00, 0x22, 0x04, 0x22, 0x08, 0x3e,
+    0x1f, 0x00, 0x08, 0x00, 0x04, 0x08, 0x00, 0x04, 0x00, 0x3e,
+    0x1f, 0x04, 0x11, 0x08, 0x11, 0x00, 0x1f, 0x00, 0x00,
+};
+
+static const uint8_t* const _A_DualBoot_14[] = {_A_DualBoot_14_0};
+
+const Icon A_DualBoot_14 = {
+    .width = 14,
+    .height = 14,
+    .frame_count = 1,
+    .frame_rate = 0,
+    .frames = _A_DualBoot_14,
+};

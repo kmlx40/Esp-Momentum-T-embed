@@ -4,8 +4,9 @@
 #include <flipper_application/flipper_application.h>
 #include <assets_icons.h>
 #include <gui/gui.h>
-#include <gui/view_holder.h>
 #include <gui/modules/loading.h>
+#include <gui/modules/submenu.h>
+#include <gui/view_holder.h>
 #include <toolbox/path.h>
 #include <esp_rom_sys.h>
 
@@ -52,7 +53,34 @@ typedef struct {
     Gui* gui;
     ViewHolder* view_holder;
     Loading* loading;
+    Submenu* submenu;
+    FuriThreadId thread_id;
+    uint32_t selected;
 } LoaderApplicationsApp;
+
+#define APPLICATION_STOP_EVENT   (1U << 0)
+#define APPS_MENU_SELECTED_EVENT (1U << 1)
+#define APPS_MENU_BACK_EVENT     (1U << 2)
+
+enum {
+    AppsMenuIndexNone = 0,
+    AppsMenuIndexSdApps = 1,
+    AppsMenuIndexClock = 2,
+    AppsMenuIndexMacroPad = 3,
+    AppsMenuIndexPowerProfiler = 4,
+};
+
+static void loader_applications_submenu_callback(void* context, uint32_t index) {
+    LoaderApplicationsApp* app = context;
+    app->selected = index;
+    furi_thread_flags_set(app->thread_id, APPS_MENU_SELECTED_EVENT);
+}
+
+static void loader_applications_back_callback(void* context) {
+    LoaderApplicationsApp* app = context;
+    app->selected = AppsMenuIndexNone;
+    furi_thread_flags_set(app->thread_id, APPS_MENU_BACK_EVENT);
+}
 
 static LoaderApplicationsApp* loader_applications_app_alloc(void) {
     LoaderApplicationsApp* app = malloc(sizeof(LoaderApplicationsApp)); //-V799
@@ -64,7 +92,25 @@ static LoaderApplicationsApp* loader_applications_app_alloc(void) {
     app->gui = furi_record_open(RECORD_GUI);
     app->view_holder = view_holder_alloc();
     app->loading = loading_alloc();
+    app->submenu = submenu_alloc();
+    app->thread_id = furi_thread_get_current_id();
+    app->selected = AppsMenuIndexNone;
 
+    submenu_set_header(app->submenu, "Apps");
+    submenu_add_item(
+        app->submenu, "SD Apps (.fap / .js)", AppsMenuIndexSdApps, loader_applications_submenu_callback, app);
+    submenu_add_item(
+        app->submenu, "Clock", AppsMenuIndexClock, loader_applications_submenu_callback, app);
+    submenu_add_item(
+        app->submenu, "Macro Pad", AppsMenuIndexMacroPad, loader_applications_submenu_callback, app);
+    submenu_add_item(
+        app->submenu,
+        "Power Profiler",
+        AppsMenuIndexPowerProfiler,
+        loader_applications_submenu_callback,
+        app);
+
+    view_holder_set_back_callback(app->view_holder, loader_applications_back_callback, app);
     view_holder_attach_to_gui(app->view_holder, app->gui);
 
     return app;
@@ -74,6 +120,7 @@ static void loader_applications_app_free(LoaderApplicationsApp* app) {
     furi_assert(app);
 
     view_holder_free(app->view_holder);
+    submenu_free(app->submenu);
     loading_free(app->loading);
     furi_record_close(RECORD_GUI);
 
@@ -134,8 +181,6 @@ __attribute__((unused)) static void
     dialog_message_free(message);
 }
 
-#define APPLICATION_STOP_EVENT 1
-
 static void loader_pubsub_callback(const void* message, void* context) {
     const LoaderEvent* event = message;
     const FuriThreadId thread_id = (FuriThreadId)context;
@@ -170,16 +215,32 @@ static int32_t loader_applications_thread(void* p) {
     LoaderApplicationsApp* app = loader_applications_app_alloc();
     loader_applications_trace("app_alloc");
 
-    view_holder_set_view(app->view_holder, loading_get_view(app->loading));
+    while(true) {
+        furi_thread_flags_clear(APPS_MENU_SELECTED_EVENT | APPS_MENU_BACK_EVENT);
+        view_holder_set_view(app->view_holder, submenu_get_view(app->submenu));
+        const uint32_t flags = furi_thread_flags_wait(
+            APPS_MENU_SELECTED_EVENT | APPS_MENU_BACK_EVENT, FuriFlagWaitAny, FuriWaitForever);
+        if(flags & APPS_MENU_BACK_EVENT) break;
 
-    while(loader_applications_select_app(app)) {
-        if(furi_string_end_with(app->file_path, ".js")) {
-            loader_applications_trace("launch_js");
-            loader_applications_start_app(
-                app, "js_app", furi_string_get_cstr(app->file_path));
-        } else {
-            loader_applications_trace("launch_fap");
-            loader_applications_start_app(app, furi_string_get_cstr(app->file_path), NULL);
+        view_holder_set_view(app->view_holder, loading_get_view(app->loading));
+        if(app->selected == AppsMenuIndexClock) {
+            loader_applications_start_app(app, "Clock", NULL);
+        } else if(app->selected == AppsMenuIndexMacroPad) {
+            loader_applications_start_app(app, "Macro Pad", NULL);
+        } else if(app->selected == AppsMenuIndexPowerProfiler) {
+            loader_applications_start_app(app, "Power Profiler", NULL);
+        } else if(app->selected == AppsMenuIndexSdApps) {
+            while(loader_applications_select_app(app)) {
+                if(furi_string_end_with(app->file_path, ".js")) {
+                    loader_applications_trace("launch_js");
+                    loader_applications_start_app(
+                        app, "js_app", furi_string_get_cstr(app->file_path));
+                } else {
+                    loader_applications_trace("launch_fap");
+                    loader_applications_start_app(
+                        app, furi_string_get_cstr(app->file_path), NULL);
+                }
+            }
         }
     }
 
