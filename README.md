@@ -7,7 +7,7 @@ Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.1
 ## Features & Menu Layout
 
 - **Main Menu Organization:**
-  - Core radio & hardware tools: `Sub-GHz`, `125 kHz RFID`, `NFC`, `Infrared`, `NRF 2.4GHz`, `WiFi`, `Bluetooth`, `Wardriving`, `Bad KB`, `U2F`
+  - **Top order:** `WiFi`, `Bluetooth`, `Sub-GHz`, `125 kHz RFID`, `NFC`, `Infrared`, `NRF 2.4GHz`, `Wardriving`, `Bad KB`, `U2F`
   - **Bottom order:** `Dual Boot` → `Apps` → `Settings`
 - **Integrated Hubs:**
   - **WiFi** (`A_Wifi_14`): Includes **Marauder** directly inside the WiFi menu alongside Scanner, Connect, Handshake Capture, Deauth, Smart Deauth, Sniffer, SSID Spam, Evil Portal, Web-FS, and Mesh Clients.
@@ -17,6 +17,51 @@ Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.1
 - **Stock Boot Splash & Embedded Desktop Swirl:** Preserves the original Momentum boot logo (`MNTN`) in your chosen LCD color, while the post-boot and Back-button desktop shows the embedded 17-frame **Swirl** animation (or built-in **Flipper** when selected in settings, even without SD `dolphin/` files).
 - **Wardriving + UART NMEA GPS:** Supports Wi-Fi, BLE (Bluedroid GAP), and Sub-GHz wardriving, FindMy tracker tagging/emulation, offline `apdb.bin` geolocation, and non-blocking external UART NMEA GPS (`GPIO43 TX / GPIO44 RX`, `9600 baud`).
 - **Dual Boot (`ota_0` ↔ `ota_1`):** Accessible from both **Control Centre** and the **Main Menu (`Dual Boot`)**, switching between Momentum and companion **Bruce 1.17**.
+
+## Easy Flashing Guide (`v2.0.1`)
+
+### Option 1: Spacehuhn Web Flasher (Browser, No Install Required)
+
+1. Open **[esptool.spacehuhn.com](https://esptool.spacehuhn.com)** in **Google Chrome** or **Microsoft Edge**.
+2. Download the binaries from **[Releases (v2.0.1)](https://github.com/kmlx40/Esp-Momentum-T-embed/releases/tag/v2.0.1)**.
+3. Hold the **BOOT** button on your T-Embed CC1101 / CC1101 Plus while plugging in USB-C to enter Download Mode.
+4. Click **Connect** and select your ESP32-S3 COM/Serial port *(do **not** click Erase if you want to keep existing NVS/settings)*.
+5. Add the files with their exact offsets:
+
+**Fresh Dual Boot Install (Momentum + Bruce 1.17):**
+
+| Offset | File |
+| --- | --- |
+| `0x0` | `bootloader.bin` |
+| `0x8000` | `partition-table.bin` |
+| `0x10000` | `tembed_momentum_kmlx_v2.0.1.bin` |
+| `0x600000` | `bruce-dualboot-1.17.bin` |
+| `0xBF0000` | `ota_data_initial.bin` |
+
+**Momentum Update Only (if Dual Boot Bruce 1.17 is already installed):**
+
+| Offset | File |
+| --- | --- |
+| `0x10000` | `tembed_momentum_kmlx_v2.0.1.bin` |
+| `0xBF0000` | `ota_data_initial.bin` |
+
+6. Click **Program**. Once finished, press **Reset** once on your T-Embed (or unplug/replug USB-C).
+
+### Option 2: `esptool` CLI
+
+```bash
+pip install esptool
+```
+
+**Fresh Dual Boot Install:**
+```bash
+python -m esptool --chip esp32s3 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x0 bootloader.bin 0x8000 partition-table.bin 0x10000 tembed_momentum_kmlx_v2.0.1.bin 0x600000 bruce-dualboot-1.17.bin 0xBF0000 ota_data_initial.bin
+```
+
+**Momentum Update Only:**
+```bash
+python -m esptool --chip esp32s3 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x10000 tembed_momentum_kmlx_v2.0.1.bin 0xBF0000 ota_data_initial.bin
+```
 
 ## Build (ESP-IDF v5.4.1)
 
