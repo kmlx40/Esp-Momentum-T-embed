@@ -39,3 +39,5 @@ Output firmware image: `build_dualboot/tembed_momentum_kmlx_v2.0.0.bin` (flash t
 - [Next-Flip/Momentum-Firmware](https://github.com/Next-Flip/Momentum-Firmware)
 - [BruceDevices/Bruce](https://github.com/BruceDevices/Bruce)
 - [Flipper Devices](https://github.com/flipperdevices/flipperzero-firmware) (GPL-3.0)
+
+### AI WAS USED MOST OF THIS PROGRESS
