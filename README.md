@@ -23,10 +23,11 @@ Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.1
 ### Option 1: Spacehuhn Web Flasher (Browser, No Install Required)
 
 1. Open **[esptool.spacehuhn.com](https://esptool.spacehuhn.com)** in **Google Chrome** or **Microsoft Edge**.
-2. Download the binaries from **[Releases (v2.0.1)](https://github.com/kmlx40/Esp-Momentum-T-embed/releases/tag/v2.0.1)**.
-3. Hold the **BOOT** button on your T-Embed CC1101 / CC1101 Plus while plugging in USB-C to enter Download Mode.
-4. Click **Connect** and select your ESP32-S3 COM/Serial port *(do **not** click Erase if you want to keep existing NVS/settings)*.
-5. Add the files with their exact offsets:
+2. Download the binaries (and `sdcard.zip`) from **[Releases (v2.0.1)](https://github.com/kmlx40/Esp-Momentum-T-embed/releases/tag/v2.0.1)**.
+3. Extract `sdcard.zip` directly to the root of a **FAT32** microSD card and insert it into your T-Embed.
+4. Hold the **BOOT** button on your T-Embed CC1101 / CC1101 Plus while plugging in USB-C to enter Download Mode.
+5. Click **Connect** and select your ESP32-S3 COM/Serial port *(do **not** click Erase if you want to keep existing NVS/settings)*.
+6. Add the files with their exact offsets:
 
 **Fresh Dual Boot Install (Momentum + Bruce 1.17):**
 
@@ -45,7 +46,7 @@ Custom merged **Momentum Firmware ESP32-S3** build (`tembed_momentum_kmlx_v2.0.1
 | `0x10000` | `tembed_momentum_kmlx_v2.0.1.bin` |
 | `0xBF0000` | `ota_data_initial.bin` |
 
-6. Click **Program**. Once finished, press **Reset** once on your T-Embed (or unplug/replug USB-C).
+7. Click **Program**. Once finished, press **Reset** once on your T-Embed (or unplug/replug USB-C).
 
 ### Option 2: `esptool` CLI
 
